@@ -381,7 +381,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
       for (var i = 0; i < frame.items.length; i++) {
         var item = frame.items[i];
         if (!item || !item.id || item.location) continue;
-        if (item.id.indexOf('demo-') === 0) continue;
+        if (item.id.indexOf('demo-') === 0 || item.id.indexOf('qnap-') === 0) continue;
         if (requestedLocIdsRef.current[item.id]) continue;
         requestedLocIdsRef.current[item.id] = true;
         pendingIds.push(item.id);
@@ -443,7 +443,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
     // Only rebuild the deck if we don't have one yet or the album contents changed
     if (deckRef.current.length === 0 || prevIds !== nextIds) {
       deckRoundRef.current += 1;
-      var nextDeck = buildCollageDeck(photos, deckRoundRef.current);
+      var nextDeck = buildCollageDeck(photos, deckRoundRef.current, photos[0]?.id.indexOf('qnap-') === 0);
       setDeck(nextDeck);
       setFrameIdx(0);
       setPrevFrame(null);
@@ -480,6 +480,28 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
         return r.json();
       })
       .then(function (json: PhotosResponse | null) {
+        if (!json || !json.galleryUrl) return json;
+        var galleryURL = json.galleryUrl;
+        return fetch(galleryURL, { credentials: 'omit', cache: 'no-cache' })
+          .then(function (response) {
+            if (!response.ok) throw new Error('Album QNAP jest niedostępny.');
+            return response.json();
+          })
+          .then(function (items: Array<{ id: string; width: number; height: number }>) {
+            var photos = items.map(function (item): PhotoItem {
+              var imageURL = new URL('image/' + encodeURIComponent(item.id), galleryURL).href;
+              return {
+                id: 'qnap-' + item.id, width: item.width, height: item.height,
+                aspect: item.width / item.height, fullUrl: imageURL, tileUrl: imageURL,
+              };
+            });
+            return { ...json, photos: photos, photoCount: photos.length, albumCount: 1 };
+          })
+          .catch(function () {
+            throw new Error('Brak połączenia z prywatną galerią QNAP.');
+          });
+      })
+      .then(function (json: PhotosResponse | null) {
         if (unmountedRef.current || !json) return json;
         setResp(json);
         setLoadError(null);
@@ -510,7 +532,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
     if (nextIdx >= curDeck.length) {
       if (photosRef.current.length > 0) {
         deckRoundRef.current += 1;
-        var freshDeck = buildCollageDeck(photosRef.current, deckRoundRef.current);
+        var freshDeck = buildCollageDeck(photosRef.current, deckRoundRef.current, photosRef.current[0].id.indexOf('qnap-') === 0);
         if (freshDeck.length > 0) {
           // Avoid repeating the exact same first photo across deck boundaries if possible
           if (
@@ -882,21 +904,21 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
               {isLoading
                 ? 'Wczytywanie udostępnionego albumu…'
                 : !isConfigured
-                  ? 'Ramka Google Photos'
+                  ? 'Ramka zdjęć QNAP'
                   : loadError
                     ? 'Nie udało się wczytać albumu'
                     : 'Brak zdjęć'}
             </div>
             <div class="photos-empty-sub">
               {isLoading
-                ? 'Pobieranie zdjęć i tworzenie kolaży'
+                ? 'Pobieranie zdjęć'
                 : !isConfigured
-                  ? 'Ustaw PHOTOS_ALBUM_URL w zmiennych środowiskowych jako link do udostępnionego albumu Google Photos.'
+                  ? 'Galeria QNAP czeka na połączenie.'
                   : loadError
                     ? loadError
                     : resp && resp.warnings && resp.warnings.length > 0
                       ? resp.warnings[0]
-                      : 'Sprawdź, czy album Google Photos można otworzyć za pomocą linku.'}
+                      : 'Sprawdź, czy folder na QNAP-ie zawiera obsługiwane zdjęcia.'}
             </div>
             {!isLoading ? (
               <button

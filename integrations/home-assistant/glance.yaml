@@ -1,0 +1,38 @@
+# Home Assistant package. Choose the exact entity IDs to share with Glance.
+rest_command:
+  glance_push:
+    url: "https://glance-psi-seven.vercel.app/api/home"
+    method: POST
+    headers:
+      authorization: !secret glance_push_authorization
+    content_type: "application/json"
+    timeout: 10
+    payload: >-
+      {% set ns = namespace(tiles=[]) %}
+      {% for entity in entities %}
+        {% set ns.tiles = ns.tiles + [{
+          "entity": entity.id,
+          "label": entity.label,
+          "state": states(entity.id),
+          "unit": state_attr(entity.id, "unit_of_measurement") | default("", true)
+        }] %}
+      {% endfor %}
+      {{ {"tiles": ns.tiles} | to_json }}
+
+automation:
+  - id: glance_send_home_snapshot
+    alias: "Glance — aktualizuj ekran Dom"
+    mode: single
+    triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: time_pattern
+        minutes: "/1"
+    actions:
+      - action: rest_command.glance_push
+        data:
+          entities:
+            # Replace the examples with the IDs shown in Developer Tools → States.
+            - {id: sensor.temperatura_salon, label: Temperatura w salonie}
+            - {id: sensor.wilgotnosc_salon, label: Wilgotność w salonie}
+            - {id: light.salon, label: Światło w salonie}

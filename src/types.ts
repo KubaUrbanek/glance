@@ -155,6 +155,9 @@ export interface CityWeather {
   rainNowcast?: string;
   usAqi?: number | null;
   pm25?: number | null;
+  pm10?: number | null;
+  pm25Average24h?: number | null;
+  pm10Average24h?: number | null;
   uvIndex?: number | null;
   hourly: HourlyForecast[];
   daily?: DailyForecast[];
@@ -284,6 +287,7 @@ export interface PhotoItem {
 }
 
 export interface PhotosResponse {
+  galleryUrl?: string;
   fetchedAt: string;
   configured: boolean;
   albumCount: number;

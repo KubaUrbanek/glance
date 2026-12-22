@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 
 interface HomeData {
   dashboardUrl?: string;
+  updatedAt?: string;
   status: 'setup' | 'offline' | 'online';
   tiles: Array<{ entity: string; label: string; state: string; unit?: string }>;
 }
@@ -61,6 +62,9 @@ export function HomeDashboard(props: { isActive: boolean; onUnauthorized: () => 
         <p>Home Assistant · QNAP</p>
         <h1>Dom</h1>
       </header>
+      {data && data.status === 'online' && data.updatedAt ? (
+        <p class="home-status">Odczyt z {new Date(data.updatedAt).toLocaleTimeString('pl-PL')}</p>
+      ) : null}
       {data && data.tiles.length ? (
         <section class="home-tiles" aria-label="Urządzenia i czujniki">
           {data.tiles.map(function (tile) {

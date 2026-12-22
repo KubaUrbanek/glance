@@ -230,6 +230,12 @@ export function HeroSpotlight(props: HeroSpotlightProps) {
     ? formatTempDeltaYesterday(weather.tempDeltaYesterdayC, units)
     : null;
 
+  var nextHours = hourly.slice(0, 6);
+  var upcomingTemps = nextHours.map(function (slot) { return slot.tempC; });
+  var upcomingRain = nextHours.map(function (slot) { return slot.precipProb; });
+  var maxRain = Math.max.apply(null, upcomingRain);
+  var firstRain = nextHours.filter(function (slot) { return slot.precipProb >= 50; })[0];
+
   return (
     <section class="hero">
       <div class="hero-top">
@@ -298,6 +304,15 @@ export function HeroSpotlight(props: HeroSpotlightProps) {
           )}
         </div>
       </div>
+
+      {nextHours.length > 0 ? (
+        <aside class="weather-next-hours" aria-label="Prognoza na najbliższe godziny">
+          <strong>Najbliższe {nextHours.length} godz.</strong>
+          <span>{formatTemp(Math.min.apply(null, upcomingTemps), units)} do {formatTemp(Math.max.apply(null, upcomingTemps), units)}</span>
+          <span>Szansa opadów do {maxRain}%</span>
+          {firstRain ? <span>Możliwe opady od {formatHourlyLabel(firstRain.time, timeFormat)}</span> : null}
+        </aside>
+      ) : null}
 
       {weather && ribbonItems.length > 0 ? (
         <div class="hourly-ribbon">

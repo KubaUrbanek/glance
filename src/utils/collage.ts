@@ -45,8 +45,15 @@ function makeFrameKey(layout: CollageLayout, items: PhotoItem[], seq: number): s
  * - Portrait & square photos (ar < 1.18): `duo-vertical` (2-up), `trio-vertical` (3 tall portraits),
  *   or hero side slot of `bento-left` / `bento-right`
  */
-export function buildCollageDeck(photos: PhotoItem[], deckRound: number): CollageFrame[] {
+export function buildCollageDeck(photos: PhotoItem[], deckRound: number, singleOnly = false): CollageFrame[] {
   if (!photos || photos.length === 0) return [];
+
+  if (singleOnly) {
+    return shuffleArray(photos).map(function (photo, index) {
+      var layout: CollageLayout = getAspect(photo) >= 1.18 ? 'single' : 'single-portrait';
+      return { key: makeFrameKey(layout, [photo], deckRound * 1000 + index), layout: layout, items: [photo] };
+    });
+  }
 
   var landscapes: PhotoItem[] = [];
   var portraits: PhotoItem[] = [];

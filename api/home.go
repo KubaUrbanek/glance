@@ -1,14 +1,16 @@
 package handler
 
 import (
+	"bytes"
+	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
 	"regexp"
 	"strings"
-	"sync"
 	"time"
 
 	"glance/auth"
@@ -21,7 +23,14 @@ type homeTile struct {
 	Unit   string `json:"unit,omitempty"`
 }
 
-var homeEntityID = regexp.MustCompile(`^[a-z0-9_]+\.[a-z0-9_]+$`)
+type homeSnapshot struct {
+	Tiles     []homeTile `json:"tiles"`
+	UpdatedAt time.Time  `json:"updatedAt"`
+}
+
+const homeSnapshotKey = "glance:home:snapshot:v1"
+
+var homeEntityID = regexp.MustCompile(`^(sensor|binary_sensor|light|switch|fan|climate|vacuum|cover)\.[a-z0-9_]+$`)
 var homeClient = &http.Client{
 	Timeout: 5 * time.Second,
 	CheckRedirect: func(*http.Request, []*http.Request) error {
@@ -29,81 +38,129 @@ var homeClient = &http.Client{
 	},
 }
 
+func homeStoreConfig() (string, string) {
+	endpoint := os.Getenv("KV_REST_API_URL")
+	token := os.Getenv("KV_REST_API_TOKEN")
+	if endpoint == "" && token == "" {
+		endpoint = os.Getenv("UPSTASH_REDIS_REST_URL")
+		token = os.Getenv("UPSTASH_REDIS_REST_TOKEN")
+	}
+	u, err := url.Parse(endpoint)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil {
+		return "", ""
+	}
+	return endpoint, token
+}
+
+func homeStore(r *http.Request, command ...any) (json.RawMessage, error) {
+	endpoint, token := homeStoreConfig()
+	body, err := json.Marshal(command)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(r.Context(), http.MethodPost, endpoint, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := homeClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	var result struct {
+		Result json.RawMessage `json:"result"`
+		Error  string          `json:"error"`
+	}
+	if resp.StatusCode != http.StatusOK ||
+		json.NewDecoder(io.LimitReader(resp.Body, 128<<10)).Decode(&result) != nil ||
+		result.Error != "" || result.Result == nil {
+		return nil, errors.New("magazyn danych domu jest niedostępny")
+	}
+	return result.Result, nil
+}
+
 func HomeHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
-	if r.Method != http.MethodGet {
+	switch r.Method {
+	case http.MethodGet:
+		if auth.RequireAuth(w, r) {
+			readHomeSnapshot(w, r)
+		}
+	case http.MethodPost:
+		writeHomeSnapshot(w, r)
+	default:
+		w.Header().Set("Allow", "GET, POST")
 		auth.WriteJSONError(w, http.StatusMethodNotAllowed, "Niedozwolona metoda")
-		return
 	}
-	if !auth.RequireAuth(w, r) {
-		return
-	}
+}
 
+func readHomeSnapshot(w http.ResponseWriter, r *http.Request) {
 	result := struct {
-		DashboardURL string     `json:"dashboardUrl,omitempty"`
-		Status       string     `json:"status"`
-		Tiles        []homeTile `json:"tiles"`
-	}{Status: "setup", Tiles: []homeTile{}}
+		DashboardURL string `json:"dashboardUrl,omitempty"`
+		Status       string `json:"status"`
+		homeSnapshot
+	}{Status: "setup", homeSnapshot: homeSnapshot{Tiles: []homeTile{}}}
 
 	dashboard, err := url.Parse(os.Getenv("GLANCE_HA_DASHBOARD_URL"))
 	if err == nil && (dashboard.Scheme == "https" || dashboard.Scheme == "http") &&
 		dashboard.Hostname() != "" && dashboard.User == nil {
 		result.DashboardURL = dashboard.String()
 	}
-
-	base, err := url.Parse(strings.TrimSpace(os.Getenv("GLANCE_HA_API_URL")))
-	token := strings.TrimSpace(os.Getenv("GLANCE_HA_TOKEN"))
-	var tiles []homeTile
-	if err == nil && base.Scheme == "https" && base.Hostname() != "" && base.User == nil &&
-		token != "" && json.Unmarshal([]byte(os.Getenv("GLANCE_HA_TILES")), &tiles) == nil &&
-		len(tiles) > 0 && len(tiles) <= 12 {
-		result.Tiles = tiles
-		var wg sync.WaitGroup
-		for i := range result.Tiles {
-			tile := &result.Tiles[i]
-			tile.State, tile.Unit = "unavailable", ""
-			if !homeEntityID.MatchString(tile.Entity) {
-				continue
-			}
-			wg.Add(1)
-			go func(tile *homeTile) {
-				defer wg.Done()
-				endpoint := base.JoinPath("api", "states", tile.Entity)
-				req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, endpoint.String(), nil)
-				if err != nil {
-					return
-				}
-				req.Header.Set("Authorization", "Bearer "+token)
-				resp, err := homeClient.Do(req)
-				if err != nil {
-					return
-				}
-				defer resp.Body.Close()
-				if resp.StatusCode != http.StatusOK {
-					return
-				}
-
-				var data struct {
-					State      string `json:"state"`
-					Attributes struct {
-						Unit string `json:"unit_of_measurement"`
-					} `json:"attributes"`
-				}
-				if json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&data) == nil {
-					tile.State, tile.Unit = data.State, data.Attributes.Unit
-				}
-			}(tile)
-		}
-		wg.Wait()
+	if endpoint, token := homeStoreConfig(); endpoint != "" && token != "" {
 		result.Status = "offline"
-		for _, tile := range result.Tiles {
-			if tile.State != "unavailable" && tile.State != "unknown" {
-				result.Status = "online"
-				break
-			}
+		raw, err := homeStore(r, "GET", homeSnapshotKey)
+		var encoded string
+		var snapshot homeSnapshot
+		if err == nil && json.Unmarshal(raw, &encoded) == nil &&
+			json.Unmarshal([]byte(encoded), &snapshot) == nil &&
+			time.Since(snapshot.UpdatedAt) < 3*time.Minute {
+			result.Status, result.homeSnapshot = "online", snapshot
 		}
 	}
-
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_ = json.NewEncoder(w).Encode(result)
+}
+
+func writeHomeSnapshot(w http.ResponseWriter, r *http.Request) {
+	secret := os.Getenv("GLANCE_HA_PUSH_KEY")
+	provided, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if len(secret) < 32 || !ok || subtle.ConstantTimeCompare([]byte(secret), []byte(provided)) != 1 {
+		auth.WriteJSONError(w, http.StatusUnauthorized, "Brak autoryzacji nadajnika")
+		return
+	}
+	if endpoint, token := homeStoreConfig(); endpoint == "" || token == "" {
+		auth.WriteJSONError(w, http.StatusServiceUnavailable, "Magazyn danych domu nie jest skonfigurowany")
+		return
+	}
+	var snapshot homeSnapshot
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 20<<10))
+	if decoder.Decode(&snapshot) != nil || decoder.Decode(new(any)) != io.EOF ||
+		len(snapshot.Tiles) == 0 || len(snapshot.Tiles) > 24 {
+		auth.WriteJSONError(w, http.StatusBadRequest, "Nieprawidłowa lista urządzeń")
+		return
+	}
+	seen := make(map[string]bool, len(snapshot.Tiles))
+	for _, tile := range snapshot.Tiles {
+		if !homeEntityID.MatchString(tile.Entity) || seen[tile.Entity] ||
+			len(tile.Label) == 0 || len(tile.Label) > 160 || len(tile.State) > 80 || len(tile.Unit) > 24 {
+			auth.WriteJSONError(w, http.StatusBadRequest, "Nieprawidłowe dane urządzenia")
+			return
+		}
+		seen[tile.Entity] = true
+	}
+
+	snapshot.UpdatedAt = time.Now().UTC()
+	value, err := json.Marshal(snapshot)
+	if err != nil {
+		auth.WriteJSONError(w, http.StatusBadRequest, "Nieprawidłowe dane urządzenia")
+		return
+	}
+	reply, err := homeStore(r, "SET", homeSnapshotKey, string(value), "EX", 180)
+	if err != nil || string(reply) != `"OK"` {
+		auth.WriteJSONError(w, http.StatusServiceUnavailable, "Nie udało się zapisać danych domu")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

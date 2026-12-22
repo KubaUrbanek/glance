@@ -3,7 +3,6 @@ import { formatWeekdayFromISO } from '../utils/time';
 import {
   describeAQI,
   describeDewPoint,
-  describePM25,
   describeUV,
   describeWMO,
   formatConditionsSummary,
@@ -36,15 +35,6 @@ export function InsightsBand(props: InsightsBandProps) {
 
   var aqiVal = typeof weather.usAqi === 'number' ? weather.usAqi : null;
   var aqiDesc = aqiVal !== null ? describeAQI(aqiVal) : null;
-  var pm25Val = typeof weather.pm25 === 'number' ? weather.pm25 : null;
-  var pm25Desc = pm25Val !== null ? describePM25(pm25Val) : null;
-  var pm25Text =
-    pm25Val !== null
-      ? pm25Val < 10
-        ? pm25Val.toFixed(1)
-        : String(Math.round(pm25Val))
-      : null;
-
   var showUV = weather.isDay;
   var uvVal =
     typeof weather.uvIndex === 'number'
@@ -171,40 +161,33 @@ export function InsightsBand(props: InsightsBandProps) {
                 </div>
               ) : (
                 <div class="atmos-metric-value-row">
-                  <span class="atmos-metric-tag">Unavailable</span>
+                  <span class="atmos-metric-tag">Brak danych</span>
                 </div>
               )}
             </div>
 
-            <div class="atmos-metric-divider" />
-
-            <div class="atmos-metric-box">
-              <div class="atmos-metric-label">
-                PM2.5
-                <span class="atmos-metric-inline-sub"> µg/m³</span>
-              </div>
-              {pm25Text !== null && pm25Desc ? (
-                <div class="atmos-metric-value-row">
-                  <span
-                    class="metric-dot"
-                    style={{ backgroundColor: pm25Desc.color }}
-                  />
-                  <span class="atmos-metric-num">{pm25Text}</span>
-                  <span class="atmos-metric-tag">{pm25Desc.label}</span>
+            {[
+              { label: 'PM2,5', current: weather.pm25, average: weather.pm25Average24h, guideline: 15 },
+              { label: 'PM10', current: weather.pm10, average: weather.pm10Average24h, guideline: 45 },
+            ].map(function (pm) {
+              return (
+                <div class="atmos-metric-box pm-reading" key={pm.label}>
+                  <div class="atmos-metric-label">{pm.label} <span class="atmos-metric-inline-sub">µg/m³</span></div>
+                  <span class="atmos-metric-num">{pm.current == null ? '—' : locale(pm.current, 1)}</span>
+                  <small title="Średnia z ostatnich 24 godzin względem zalecenia WHO">
+                    {pm.average == null ? 'Brak średniej 24 h' :
+                      Math.round(100 * pm.average / pm.guideline) + '% WHO (24 h)'}
+                  </small>
                 </div>
-              ) : (
-                <div class="atmos-metric-value-row">
-                  <span class="atmos-metric-tag">—</span>
-                </div>
-              )}
-            </div>
+              );
+            })}
           </div>
 
           <div class="daylight-block">
             <div class="daylight-row">
               <div class="daylight-item">
                 <span class="daylight-item-label">
-                  {showUV ? 'UV Index' : 'Punkt rosy'}
+                  {showUV ? 'Indeks UV' : 'Punkt rosy'}
                 </span>
                 {showUV ? (
                   uvVal !== null && uvDesc ? (

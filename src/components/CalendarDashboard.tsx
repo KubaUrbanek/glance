@@ -8,7 +8,6 @@ import {
   formatEventTimeRange,
   formatRelativeDayLabel,
   formatTripCountdown,
-  getChineseLunarDate,
   getNextUpcomingHoliday,
   getTodayParts,
   getUSHolidaysForYear,
@@ -66,7 +65,6 @@ class MonthPanel extends Component<MonthPanelProps> {
                     var cellEvents = model.eventsByDate[cell.dateKey] || [];
                     var holidayInfo = model.holidaysByDate[cell.dateKey];
                     var isDayOff = Boolean(holidayInfo && holidayInfo.isDayOff);
-                    var lunar = getChineseLunarDate(cell.year, cell.month, cell.day);
                     var visibleChips = cellEvents.slice(0, 2);
                     var extraCount = cellEvents.length - visibleChips.length;
 
@@ -104,19 +102,6 @@ class MonthPanel extends Component<MonthPanelProps> {
                           >
                             {cell.day}
                           </span>
-                          {lunar ? (
-                            <span
-                              class={
-                                lunar.isFestival
-                                  ? 'cal-lunar-tag cal-lunar-fest'
-                                  : lunar.isSolarTerm
-                                    ? 'cal-lunar-tag cal-lunar-term'
-                                    : 'cal-lunar-tag'
-                              }
-                            >
-                              {lunar.label}
-                            </span>
-                          ) : null}
                         </div>
 
                         <div class="cal-cell-events">
@@ -820,7 +805,6 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
   var selDateObj = new Date(selParts.year, selParts.month - 1, selParts.day);
   var selWeekday = WEEKDAYS_FULL[selDateObj.getDay()];
   var selRelative = formatRelativeDayLabel(selectedDateKey, today.dateKey);
-  var selLunar = getChineseLunarDate(selParts.year, selParts.month, selParts.day);
   var selEvents = eventsByDate[selectedDateKey] || [];
 
   var selAllDay: CalendarEvent[] = [];
@@ -1246,19 +1230,6 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
                 </div>
 
                 <div class="cal-day-sub-row">
-                  {selLunar ? (
-                    <span
-                      class={
-                        selLunar.isFestival
-                          ? 'cal-day-lunar cal-lunar-fest'
-                          : selLunar.isSolarTerm
-                            ? 'cal-day-lunar cal-lunar-term'
-                            : 'cal-day-lunar'
-                      }
-                    >
-                      {selLunar.fullLabel}
-                    </span>
-                  ) : null}
                   <span class="cal-day-count">
                     {selEvents.length === 0
                       ? 'Brak wydarzeń'

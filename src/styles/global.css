@@ -34,3 +34,16 @@
 .local-weather-metric { flex: 1 1 112px; padding: 7px 10px; border-left: 1px solid currentColor; }
 .local-weather-metric span { display: block; font-size: 12px; opacity: .8; }
 .local-weather-metric strong { display: block; margin-top: 3px; font-size: 17px; }
+
+.weather-next-hours {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: rgba(110, 125, 150, 0.18);
+  font-size: 13px;
+}
+.weather-next-hours > * { margin: 3px 12px 3px 0; }
+.pm-reading { border-left: 1px solid rgba(126, 145, 161, .32); }
+.pm-reading small { display: block; font-size: 10px; white-space: nowrap; }

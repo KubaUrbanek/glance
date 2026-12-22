@@ -11,6 +11,7 @@ import (
 	"log"
 	"math"
 	"net/http"
+	"net/url"
 	"os"
 	"regexp"
 	"strconv"
@@ -82,6 +83,7 @@ type PhotoItem struct {
 
 type PhotosResponse struct {
 	FetchedAt  string      `json:"fetchedAt"`
+	GalleryURL string      `json:"galleryUrl,omitempty"`
 	Configured bool        `json:"configured"`
 	AlbumCount int         `json:"albumCount"`
 	PhotoCount int         `json:"photoCount"`
@@ -100,6 +102,25 @@ func PhotosHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !auth.RequireAuth(w, r) {
+		return
+	}
+
+	if os.Getenv("GLANCE_PHOTOS_SOURCE") == "qnap" {
+		raw := strings.TrimSpace(os.Getenv("GLANCE_QNAP_GALLERY_URL"))
+		gallery, err := url.Parse(raw)
+		if err != nil || gallery.Scheme != "https" || gallery.Hostname() == "" || gallery.User != nil {
+			raw = ""
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "private, no-store")
+		if r.Method == http.MethodGet {
+			_ = json.NewEncoder(w).Encode(PhotosResponse{
+				FetchedAt:  time.Now().UTC().Format(time.RFC3339),
+				Configured: raw != "",
+				GalleryURL: raw,
+				Photos:     []PhotoItem{},
+			})
+		}
 		return
 	}
 

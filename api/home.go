@@ -96,7 +96,7 @@ func HomeHandler(w http.ResponseWriter, r *http.Request) {
 			controlHome(w, r)
 		case "claim":
 			claimHome(w, r)
-		case "":
+		case "", "snapshot":
 			writeHomeSnapshot(w, r)
 		default:
 			w.WriteHeader(400)
@@ -180,10 +180,22 @@ func writeHomeSnapshot(w http.ResponseWriter, r *http.Request) {
 		auth.WriteJSONError(w, http.StatusServiceUnavailable, "Nie udało się zapisać danych domu")
 		return
 	}
+	// Opt-in push senders receive only a hint. Claiming still requires the
+	// independent receiver credential. Never fail a stored snapshot on hint failure.
+	if r.Header.Get("X-Glance-Home") == "snapshot" {
+		pending := false
+		if os.Getenv("VERCEL_ENV") != "preview" && os.Getenv("GLANCE_HOME_ALLOWED") != "" {
+			exists, err := homeStore(r, "EXISTS", pendingHome)
+			pending = err == nil && string(exists) == "1"
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]bool{"pending": pending})
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// Control and the outbound HA poller have distinct credentials from snapshot push.
+// Control and the outbound HA receiver have distinct credentials from snapshot push.
 const pendingHome = "glance:home:pending:v1"
 
 type homeAction struct {
@@ -257,7 +269,7 @@ func controlHome(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		body, _ := json.Marshal(a)
-		reply, err = homeStore(r, "SET", pendingHome, string(body), "NX", "EX", 15)
+		reply, err = homeStore(r, "SET", pendingHome, string(body), "NX", "EX", 70)
 		if err != nil || string(reply) != `"OK"` {
 			w.WriteHeader(503)
 			return

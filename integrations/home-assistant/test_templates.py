@@ -15,7 +15,18 @@ env = jinja2.Environment(undefined=jinja2.StrictUndefined)
 env.filters['to_json'] = json.dumps
 env.tests['match'] = lambda value, pattern: re.match(pattern, value)
 push = env.from_string(package('glance.yaml')['rest_command']['glance_push']['payload'])
-choices = package('control.yaml')['automation'][0]['actions'][-1]['choose']
+control = package('control.yaml')
+assert 'automation' not in control
+choices = control['script']['glance_claim_light_command']['sequence'][-1]['choose']
+gate = env.from_string(package('glance.yaml')['automation'][0]['actions'][1]['if'][0]['value_template'])
+for status_code, content, ready, expected in [
+    (204, '', True, False), (200, {}, True, False),
+    (200, {'pending': False}, True, False), (200, {'pending': 'true'}, True, False),
+    (200, {'pending': True}, False, False), (200, {'pending': True}, True, True),
+]:
+    result = gate.render(receipt=dict(status=status_code, content=content),
+                         is_state=lambda *_: ready).strip()
+    assert result == str(expected)
 run = env.from_string(choices[-1]['conditions'])
 lamp = 'light.mock'
 scene = 'scene.mock'

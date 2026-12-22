@@ -11,21 +11,20 @@ rest_command:
     payload: "{}"
     content_type: application/json
 
-automation:
-  - id: glance_claim_light_command
+script:
+  glance_claim_light_command:
     alias: "Glance — odbierz polecenie oświetlenia"
     mode: single
     trace:
       stored_traces: 0
-    triggers:
-      - trigger: time_pattern
-        seconds: "/10"
     variables:
       # Explicit single lights and separately audited light-only scenes.
       lights: []
       # Map each approved scene ID to the complete list of member light IDs.
       scenes: {}
-    actions:
+    sequence:
+      - condition: template
+        value_template: "{{ lights | count > 0 }}"
       - action: rest_command.glance_claim
         response_variable: reply
       - condition: template

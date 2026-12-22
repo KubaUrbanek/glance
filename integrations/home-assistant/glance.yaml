@@ -4,6 +4,7 @@ rest_command:
     url: "https://glance-psi-seven.vercel.app/api/home"
     method: POST
     headers:
+      X-Glance-Home: snapshot
       authorization: !secret glance_push_authorization
     content_type: "application/json"
     timeout: 10
@@ -50,8 +51,26 @@ automation:
         event: start
       - trigger: time_pattern
         minutes: "/1"
+    variables:
+      # Preserve the existing private list. Only include targets for fully audited scenes.
+      shared_entities: []
+    conditions:
+      - condition: template
+        value_template: "{{ shared_entities | count > 0 }}"
     actions:
       - action: rest_command.glance_push
         data:
-          # Preserve the existing private list. Only include targets for fully audited scenes.
-          entities: []
+          entities: "{{ shared_entities }}"
+        response_variable: receipt
+      - if:
+          - condition: template
+            value_template: >-
+              {{ receipt.status == 200 and receipt.content is mapping
+                 and receipt.content.get('pending') is true
+                 and is_state('script.glance_claim_light_command', 'off') }}
+        then:
+          - action: script.glance_claim_light_command
+          - delay: "00:00:03"
+          - action: rest_command.glance_push
+            data:
+              entities: "{{ shared_entities }}"

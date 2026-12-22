@@ -33,6 +33,12 @@ func TestHomeControl(t *testing.T) {
 			} else {
 				result = nil
 			}
+		case "EXISTS":
+			if result == nil {
+				result = 0
+			} else {
+				result = 1
+			}
 		case "GETDEL":
 			delete(store, key)
 		}
@@ -63,7 +69,15 @@ func TestHomeControl(t *testing.T) {
 		b, _ := io.ReadAll(w.Result().Body)
 		return string(b)
 	}
-	request("", push, `{"tiles":[{"entity":"light.mock","label":"Test","state":"off"},{"entity":"scene.mock","label":"Scene","state":"unknown"}]}`, false, "", 204)
+	const payload = `{"tiles":[{"entity":"light.mock","label":"Test","state":"off"},{"entity":"scene.mock","label":"Scene","state":"unknown"}]}`
+	request("", push, payload, false, "", 204)
+	hint := func(want string) {
+		t.Helper()
+		if got := strings.TrimSpace(request("snapshot", push, payload, false, "", 200)); got != want {
+			t.Fatalf("unexpected push response %s", got)
+		}
+	}
+	hint(`{"pending":false}`)
 	var snap homeSnapshot
 	json.Unmarshal([]byte(store[homeSnapshotKey]), &snap)
 	body := func(id, action string, stamp time.Time) string {
@@ -81,6 +95,7 @@ func TestHomeControl(t *testing.T) {
 	}
 	request("control", control, body("light.mock", "toggle", snap.UpdatedAt), true, origin, 400)
 	request("control", control, good, true, origin, 202)
+	hint(`{"pending":true}`)
 	request("claim", push, "", false, "", 403)
 	if !strings.Contains(request("claim", claim, "", false, "", 200), "light.mock") {
 		t.Fatal("missing intent")
@@ -89,6 +104,8 @@ func TestHomeControl(t *testing.T) {
 	if request("claim", claim, "", false, "", 200) != "{}" {
 		t.Fatal("duplicate claim")
 	}
+	hint(`{"pending":false}`)
+	json.Unmarshal([]byte(store[homeSnapshotKey]), &snap)
 	request("control", control, body("scene.mock", "run", snap.UpdatedAt), true, origin, 202)
 	t.Setenv("GLANCE_HOME_ALLOWED", "")
 	if request("claim", claim, "", false, "", 200) != "{}" {

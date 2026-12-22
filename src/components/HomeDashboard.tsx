@@ -88,7 +88,7 @@ export function HomeDashboard(props: { isActive: boolean; onUnauthorized: () => 
       if (response.status === 401) props.onUnauthorized();
       if (response.status !== 202) throw new Error();
       pending.current = {tile, action, snapshot: stamp, since: Date.now()};
-      report(tile.label + ' · Czekam na odczyt z Home Assistant…');
+      report(tile.label + ' · Oczekuje na odbiór i potwierdzenie (do 90 s)…');
     } catch {
       setBusy(false);
       report('Nie udało się potwierdzić wysłania. Sprawdź klucz i odczyt urządzeń.');

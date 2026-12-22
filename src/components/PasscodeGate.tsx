@@ -89,13 +89,13 @@ export function PasscodeGate(props: PasscodeGateProps) {
           res.body && res.body.error
             ? String(res.body.error)
             : res.status === 429
-              ? 'Too many attempts. Try again later.'
-              : 'Incorrect PIN';
+              ? 'Zbyt wiele prób. Spróbuj ponownie później.'
+              : 'Nieprawidłowy PIN';
         triggerShake(msg);
       })
       .catch(function () {
         setIsSubmitting(false);
-        triggerShake('Connection error — try again');
+        triggerShake('Błąd połączenia. Spróbuj ponownie.');
       });
   }
 
@@ -193,20 +193,20 @@ export function PasscodeGate(props: PasscodeGateProps) {
 
         {props.misconfigured ? (
           <div class="pin-misconfig">
-            <p class="pin-sub">Passcode not configured</p>
+            <p class="pin-sub">Brak konfiguracji PIN-u</p>
             <p class="pin-misconfig-hint">
-              Set <code>GLANCE_PASSCODE</code> (4-digit PIN) and <code>GLANCE_SESSION_SECRET</code> (random, 32+ characters) in Vercel Project Settings → Environment Variables and redeploy.
+              Ustaw <code>GLANCE_PASSCODE</code> i <code>GLANCE_SESSION_SECRET</code> w zmiennych środowiskowych Vercel i ponów wdrożenie.
             </p>
           </div>
         ) : (
           <div class="pin-pad-stage">
             <div class="pin-sub">
-              {isSubmitting ? 'Verifying…' : 'Enter 4-digit PIN'}
+              {isSubmitting ? 'Sprawdzanie…' : 'Wpisz czterocyfrowy PIN'}
             </div>
 
             <div
               class={isShaking ? 'pin-dots pin-dots-shake' : 'pin-dots'}
-              aria-label={String(pin.length) + ' of 4 digits entered'}
+              aria-label={String(pin.length) + ' z 4 cyfr wpisane'}
             >
               {[0, 1, 2, 3].map(function (idx) {
                 var filled = idx < pin.length;
@@ -252,7 +252,7 @@ export function PasscodeGate(props: PasscodeGateProps) {
                   class="pin-key pin-key-action"
                   disabled={isSubmitting || pin.length === 0}
                   onClick={handleClear}
-                  aria-label="Clear PIN"
+                  aria-label="Wyczyść PIN"
                 >
                   Clear
                 </button>
@@ -271,7 +271,7 @@ export function PasscodeGate(props: PasscodeGateProps) {
                   class="pin-key pin-key-action"
                   disabled={isSubmitting || pin.length === 0}
                   onClick={handleBackspace}
-                  aria-label="Delete last digit"
+                  aria-label="Usuń ostatnią cyfrę"
                 >
                   ⌫
                 </button>

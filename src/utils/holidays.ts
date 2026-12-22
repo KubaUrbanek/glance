@@ -184,7 +184,7 @@ var HOLIDAY_THEMES: HolidayThemeDef[] = [
   {
     // 小年 (腊月廿三) through 初七 (人日)
     id: 'lunar-new-year',
-    name: 'Lunar New Year',
+    name: 'Księżycowy Nowy Rok',
     defaultStart: 'lunar-12-23',
     defaultEnd: 'lunar-01-07',
     isPeak: function (d) {
@@ -194,7 +194,7 @@ var HOLIDAY_THEMES: HolidayThemeDef[] = [
   },
   {
     id: 'lantern',
-    name: 'Lantern Festival',
+    name: 'Święto Latarni',
     defaultStart: 'lunar-01-13',
     defaultEnd: 'lunar-01-15',
     isPeak: function (d) {
@@ -204,7 +204,7 @@ var HOLIDAY_THEMES: HolidayThemeDef[] = [
   },
   {
     id: 'dragon-boat',
-    name: 'Dragon Boat Festival',
+    name: 'Święto Smoczych Łodzi',
     defaultStart: 'lunar-05-01',
     defaultEnd: 'lunar-05-05',
     isPeak: function (d) {
@@ -214,7 +214,7 @@ var HOLIDAY_THEMES: HolidayThemeDef[] = [
   },
   {
     id: 'qixi',
-    name: 'Qixi Festival',
+    name: 'Święto Qixi',
     defaultStart: 'lunar-07-05',
     defaultEnd: 'lunar-07-07',
     isPeak: function (d) {
@@ -224,7 +224,7 @@ var HOLIDAY_THEMES: HolidayThemeDef[] = [
   },
   {
     id: 'mid-autumn',
-    name: 'Mid-Autumn Festival',
+    name: 'Święto Środka Jesieni',
     defaultStart: 'lunar-08-10',
     defaultEnd: 'lunar-08-16',
     isPeak: function (d) {
@@ -234,7 +234,7 @@ var HOLIDAY_THEMES: HolidayThemeDef[] = [
   },
   {
     id: 'new-year',
-    name: "New Year's",
+    name: "Nowy Rok",
     defaultStart: '12-27',
     defaultEnd: '01-02',
     isPeak: function (d) {
@@ -243,7 +243,7 @@ var HOLIDAY_THEMES: HolidayThemeDef[] = [
   },
   {
     id: 'valentines',
-    name: "Valentine's Day",
+    name: "Walentynki",
     defaultStart: '02-10',
     defaultEnd: '02-14',
     isPeak: function (d) {
@@ -252,7 +252,7 @@ var HOLIDAY_THEMES: HolidayThemeDef[] = [
   },
   {
     id: 'st-patricks',
-    name: "St. Patrick's Day",
+    name: "Dzień św. Patryka",
     defaultStart: '03-14',
     defaultEnd: '03-17',
     isPeak: function (d) {
@@ -261,7 +261,7 @@ var HOLIDAY_THEMES: HolidayThemeDef[] = [
   },
   {
     id: 'easter',
-    name: 'Easter',
+    name: 'Wielkanoc',
     defaultStart: 'easter-7d',
     defaultEnd: 'easter+0d',
     isPeak: function (d) {
@@ -271,7 +271,7 @@ var HOLIDAY_THEMES: HolidayThemeDef[] = [
   },
   {
     id: 'mothers-day',
-    name: "Mother's Day",
+    name: "Dzień Matki",
     defaultStart: 'mothers-day-3d',
     defaultEnd: 'mothers-day+0d',
     isPeak: function (d) {
@@ -280,7 +280,7 @@ var HOLIDAY_THEMES: HolidayThemeDef[] = [
   },
   {
     id: 'fathers-day',
-    name: "Father's Day",
+    name: "Dzień Ojca",
     defaultStart: 'fathers-day-3d',
     defaultEnd: 'fathers-day+0d',
     isPeak: function (d) {
@@ -289,7 +289,7 @@ var HOLIDAY_THEMES: HolidayThemeDef[] = [
   },
   {
     id: 'independence',
-    name: 'Independence Day',
+    name: 'Dzień Niepodległości USA',
     defaultStart: '07-01',
     defaultEnd: '07-04',
     isPeak: function (d) {
@@ -307,7 +307,7 @@ var HOLIDAY_THEMES: HolidayThemeDef[] = [
   },
   {
     id: 'thanksgiving',
-    name: 'Thanksgiving',
+    name: 'Święto Dziękczynienia',
     defaultStart: 'thanksgiving-3d',
     defaultEnd: 'thanksgiving+3d',
     isPeak: function (d) {
@@ -316,7 +316,7 @@ var HOLIDAY_THEMES: HolidayThemeDef[] = [
   },
   {
     id: 'christmas',
-    name: 'Christmas',
+    name: 'Boże Narodzenie',
     defaultStart: 'thanksgiving+4d',
     defaultEnd: '12-26',
     isPeak: function (d) {

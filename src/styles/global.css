@@ -14,3 +14,23 @@
 @import './news.css';       /* Headlines slide: configurable RSS feeds */
 @import './ambient.css';    /* Night ambient mode: analog clock + weather + time to sunrise */
 @import './responsive.css'; /* Cross-slide max-height overrides (iPad mini 6, short landscapes) */
+
+.home-dashboard {
+  height: 100%;
+  overflow: auto;
+  padding: 32px 65px 28px 28px;
+  padding: clamp(24px, 5vw, 72px) 65px clamp(24px, 4vw, 54px) clamp(22px, 6vw, 80px);
+  background: radial-gradient(ellipse at 12% 0%, #174745, #111e30 70%);
+  color: #f0faf8;
+}
+
+.home-header p, .home-status, .home-card span { color: #b7d9d4; }
+.home-header h1 { margin: 0 0 20px; font-size: 52px; }
+.home-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); grid-gap: 12px; }
+.home-card { border: 1px solid #41605e; border-radius: 16px; padding: 18px; background: #19333a; }
+.home-card strong { display: block; margin-top: 8px; font-size: 25px; }
+.home-link { display: inline-block; margin-top: 12px; border-radius: 12px; padding: 13px 18px; background: #b5ebd7; color: #10251f; font-weight: 700; text-decoration: none; }
+.local-weather-metrics { display: flex; flex-wrap: wrap; margin-top: 10px; }
+.local-weather-metric { flex: 1 1 112px; padding: 7px 10px; border-left: 1px solid currentColor; }
+.local-weather-metric span { display: block; font-size: 12px; opacity: .8; }
+.local-weather-metric strong { display: block; margin-top: 3px; font-size: 17px; }

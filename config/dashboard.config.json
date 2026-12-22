@@ -18,9 +18,8 @@
   },
   "slides": {
     "weather": true,
-    "stocks": true,
     "calendar": true,
-    "world": true,
+    "home": true,
     "news": true,
     "photos": true
   },
@@ -30,9 +29,8 @@
     "manualPauseSeconds": 60,
     "schedule": [
       { "slide": "weather", "seconds": 15 },
-      { "slide": "stocks", "seconds": 15 },
       { "slide": "calendar", "seconds": 15 },
-      { "slide": "world", "seconds": 15 },
+      { "slide": "home", "seconds": 15 },
       { "slide": "news", "seconds": 30 },
       { "slide": "photos", "seconds": 30 }
     ]
@@ -67,68 +65,12 @@
   },
   "cities": [
     {
-      "id": "warsaw",
-      "name": "Warszawa",
-      "region": "PL",
-      "lat": 52.2297,
-      "lon": 21.0122,
+      "id": "opole",
+      "name": "Opole",
+      "region": "Zaodrze",
+      "lat": 50.67,
+      "lon": 17.90,
       "timezone": "Europe/Warsaw"
-    },
-    {
-      "id": "los-angeles",
-      "name": "Los Angeles",
-      "region": "CA",
-      "lat": 34.0522,
-      "lon": -118.2437,
-      "timezone": "America/Los_Angeles"
-    },
-    {
-      "id": "new-york",
-      "name": "New York",
-      "region": "NY",
-      "lat": 40.7128,
-      "lon": -74.006,
-      "timezone": "America/New_York"
-    },
-    {
-      "id": "shanghai",
-      "name": "Shanghai",
-      "region": "CN",
-      "lat": 31.2304,
-      "lon": 121.4737,
-      "timezone": "Asia/Shanghai"
-    },
-    {
-      "id": "tokyo",
-      "name": "Tokyo",
-      "region": "JP",
-      "lat": 35.6762,
-      "lon": 139.6503,
-      "timezone": "Asia/Tokyo"
-    },
-    {
-      "id": "london",
-      "name": "London",
-      "region": "UK",
-      "lat": 51.5072,
-      "lon": -0.1276,
-      "timezone": "Europe/London"
-    },
-    {
-      "id": "singapore",
-      "name": "Singapore",
-      "region": "SG",
-      "lat": 1.3521,
-      "lon": 103.8198,
-      "timezone": "Asia/Singapore"
-    },
-    {
-      "id": "sydney",
-      "name": "Sydney",
-      "region": "AU",
-      "lat": -33.8688,
-      "lon": 151.2093,
-      "timezone": "Australia/Sydney"
     }
   ],
   "stocks": {

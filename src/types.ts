@@ -25,6 +25,7 @@ interface RefreshConfig {
 type CarouselSlideName = 'weather' | 'stocks' | 'calendar' | 'photos' | 'world' | 'news';
 
 interface SlidesConfig {
+  home?: boolean;
   weather?: boolean;
   stocks?: boolean;
   calendar?: boolean;
@@ -138,6 +139,9 @@ export interface CityWeather {
   humidity: number;
   windKmh: number;
   visibilityM?: number;
+  pressureHpa?: number;
+  windGustKmh?: number;
+  windDirection?: number;
   weatherCode: number;
   isDay: boolean;
   cloudCover: number;

@@ -18,7 +18,7 @@ export function TopControls(props: TopControlsProps) {
   var showUnits = props.showUnits !== false;
   var showStockMetrics = Boolean(props.stockMetric && props.onSelectStockMetric);
   return (
-    <div class="top-controls" role="toolbar" aria-label="Dashboard controls">
+    <div class="top-controls" role="toolbar" aria-label="Sterowanie ekranem">
       {showStockMetrics ? (
         <div class="ctrl-mode-group" role="group" aria-label="Card display metric">
           <button
@@ -91,8 +91,8 @@ export function TopControls(props: TopControlsProps) {
           type="button"
           class={props.animEnabled ? 'ctrl-btn ctrl-btn-icon ctrl-btn-on' : 'ctrl-btn ctrl-btn-icon ctrl-btn-off'}
           onClick={props.onToggleAnim}
-          title={props.animEnabled ? 'Background animation: On (tap for static)' : 'Background animation: Static (tap for animation)'}
-          aria-label={props.animEnabled ? 'Background animation on' : 'Background static'}
+          title={props.animEnabled ? 'Animacja tła włączona. Dotknij, aby zatrzymać.' : 'Tło statyczne. Dotknij, aby włączyć animację.'}
+          aria-label={props.animEnabled ? 'Animacja tła włączona' : 'Tło statyczne'}
           aria-pressed={props.animEnabled}
         >
           {props.animEnabled ? (
@@ -139,8 +139,8 @@ export function TopControls(props: TopControlsProps) {
           type="button"
           class="ctrl-btn"
           onClick={props.onToggleUnits}
-          title="Switch between Fahrenheit and Celsius"
-          aria-label={'Temperature unit °' + props.units + ', tap to switch'}
+          title="Przełącz skalę Celsjusza lub Fahrenheita"
+          aria-label={'Jednostka temperatury °' + props.units + ', dotknij, aby zmienić'}
         >
           <span class="ctrl-unit-active">°{props.units}</span>
           <span class="ctrl-unit-slash">/</span>
@@ -153,8 +153,8 @@ export function TopControls(props: TopControlsProps) {
         class="ctrl-btn ctrl-btn-icon"
         onClick={props.onRefresh}
         disabled={props.isRefreshing}
-        title="Hard reload & clear cache"
-        aria-label="Hard reload and clear cache"
+        title="Odśwież i wyczyść pamięć podręczną"
+        aria-label="Odśwież i wyczyść pamięć podręczną"
       >
         <svg
           width="13"

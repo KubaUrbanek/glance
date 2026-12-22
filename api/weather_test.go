@@ -63,16 +63,16 @@ func TestComputeRainNowcast(t *testing.T) {
 		Time:          []string{"2026-11-18T22:00", "2026-11-18T22:15", "2026-11-18T22:30", "2026-11-18T22:45"},
 		Precipitation: []float64{0, 0, 0.3, 0.4},
 	}
-	if got := computeRainNowcast("2026-11-18T22:00", m15Start); got != "Rain in ~30 min" {
-		t.Fatalf("expected 'Rain in ~30 min', got %q", got)
+	if got := computeRainNowcast("2026-11-18T22:00", m15Start); got != "Deszcz za ok. 30 min" {
+		t.Fatalf("expected 'Deszcz za ok. 30 min', got %q", got)
 	}
 
 	m15End := omMinutely15{
 		Time:          []string{"2026-11-18T22:00", "2026-11-18T22:15", "2026-11-18T22:30", "2026-11-18T22:45"},
 		Precipitation: []float64{0.4, 0.2, 0.1, 0},
 	}
-	if got := computeRainNowcast("2026-11-18T22:00", m15End); got != "Rain ending in ~45 min" {
-		t.Fatalf("expected 'Rain ending in ~45 min', got %q", got)
+	if got := computeRainNowcast("2026-11-18T22:00", m15End); got != "Koniec deszczu za ok. 45 min" {
+		t.Fatalf("expected 'Koniec deszczu za ok. 45 min', got %q", got)
 	}
 }
 
@@ -169,7 +169,10 @@ func TestWeatherHandlerEndToEnd(t *testing.T) {
 			for len(items) < count && len(items) > 0 {
 				items = append(items, items[len(items)-1])
 			}
-			outBytes, _ := json.Marshal(items)
+			outBytes, _ := json.Marshal(items[:count])
+			if count == 1 {
+				outBytes = items[0]
+			}
 			return &http.Response{
 				StatusCode: http.StatusOK,
 				Header:     http.Header{"Content-Type": []string{"application/json"}},
@@ -196,15 +199,15 @@ func TestWeatherHandlerEndToEnd(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &parsed); err != nil {
 		t.Fatalf("invalid json response: %v", err)
 	}
-	if len(parsed.Weather) != 8 {
-		t.Fatalf("expected 8 cities weather, got %d", len(parsed.Weather))
+	if len(parsed.Weather) != 1 || parsed.Weather[0].CityID != "opole" {
+		t.Fatalf("expected weather for Opole, got %+v", parsed.Weather)
 	}
 
 	sv := parsed.Weather[0]
 	if len(sv.Daily) != 5 || sv.Daily[0].Date != "2026-11-19" {
 		t.Fatalf("expected 5 daily entries starting today (2026-11-19), got %+v", sv.Daily)
 	}
-	if sv.Sunrise != "06:51" || sv.RainNowcast != "Rain in ~30 min" {
+	if sv.Sunrise != "06:51" || sv.RainNowcast != "Deszcz za ok. 30 min" {
 		t.Fatalf("unexpected sunnyvale enriched fields: %+v", sv)
 	}
 	if sv.TempDeltaYesterdayC == nil || math.Abs(*sv.TempDeltaYesterdayC-(-2.0)) > 0.01 {

@@ -46,6 +46,7 @@ type SlidesConfig struct {
 	Stocks   *bool `json:"stocks"`
 	Calendar *bool `json:"calendar"`
 	World    *bool `json:"world"`
+	Home     *bool `json:"home"`
 	News     *bool `json:"news"`
 	Photos   *bool `json:"photos"`
 }
@@ -298,6 +299,8 @@ func normalizeCarouselSlideName(raw string) string {
 		return "weather"
 	case "stock", "stocks":
 		return "stocks"
+	case "home":
+		return "home"
 	case "calendar":
 		return "calendar"
 	case "photo", "photos":

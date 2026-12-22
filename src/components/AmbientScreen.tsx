@@ -183,7 +183,7 @@ export function AmbientScreen(props: AmbientScreenProps) {
       class="ambient-screen"
       role="button"
       aria-label={
-        'Night clock, ' + clock.hoursDisplay + ':' + clock.minutesDisplay + ' ' + clock.ampm + '. Tap to show dashboards.'
+        'Zegar nocny, ' + clock.hoursDisplay + ':' + clock.minutesDisplay + ' ' + clock.ampm + '. Dotknij, aby pokazać ekrany.'
       }
       onClick={wake}
       onTouchEnd={wake}
@@ -221,16 +221,16 @@ export function AmbientScreen(props: AmbientScreenProps) {
               <span class="ambient-sunrise-dot" aria-hidden="true" />
               <div>
                 <div class="ambient-sunrise-time">
-                  Sunrise {formatClockHHMM(w.sunrise, props.timeFormat)}
+                  Wschód słońca {formatClockHHMM(w.sunrise, props.timeFormat)}
                 </div>
-                <div class="ambient-sunrise-in">in {formatUntil(untilSunrise)}</div>
+                <div class="ambient-sunrise-in">za {formatUntil(untilSunrise)}</div>
               </div>
             </div>
           ) : null}
 
         </div>
       </div>
-      <div class="ambient-hint">Tap to show dashboards</div>
+      <div class="ambient-hint">Dotknij, aby pokazać ekrany</div>
     </div>
   );
 }

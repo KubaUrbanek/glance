@@ -332,7 +332,7 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
       })
       .catch(function (err) {
         if (seq !== reqSeqRef.current) return null;
-        setLoadError(err && err.message ? String(err.message) : 'Network error');
+        setLoadError(err && err.message ? String(err.message) : 'Błąd sieci');
         setIsLoading(false);
         return null;
       });
@@ -934,15 +934,15 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
           </div>
 
           <div class="cal-header-center">
-            <div class="cal-nav-group" role="toolbar" aria-label="Calendar navigation and refresh">
+            <div class="cal-nav-group" role="toolbar" aria-label="Nawigacja kalendarza i odświeżanie">
               <button
                 type="button"
                 class="cal-nav-btn"
                 onClick={function () {
                   shiftYear(-1);
                 }}
-                title="Previous year"
-                aria-label="Previous year"
+                title="Poprzedni rok"
+                aria-label="Poprzedni rok"
               >
                 <span class="cal-nav-icon" aria-hidden="true">
                   <svg
@@ -967,8 +967,8 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
                 onClick={function () {
                   animateMonthShift(-1);
                 }}
-                title="Previous month"
-                aria-label="Previous month"
+                title="Poprzedni miesiąc"
+                aria-label="Poprzedni miesiąc"
               >
                 <span class="cal-nav-icon" aria-hidden="true">
                   <svg
@@ -994,9 +994,9 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
                     : 'cal-nav-btn cal-nav-today'
                 }
                 onClick={jumpToToday}
-                title="Jump to today"
+                title="Przejdź do dziś"
               >
-                Today
+                Dziś
               </button>
               <button
                 type="button"
@@ -1004,8 +1004,8 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
                 onClick={function () {
                   animateMonthShift(1);
                 }}
-                title="Next month"
-                aria-label="Next month"
+                title="Następny miesiąc"
+                aria-label="Następny miesiąc"
               >
                 <span class="cal-nav-icon" aria-hidden="true">
                   <svg
@@ -1029,8 +1029,8 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
                 onClick={function () {
                   shiftYear(1);
                 }}
-                title="Next year"
-                aria-label="Next year"
+                title="Następny rok"
+                aria-label="Następny rok"
               >
                 <span class="cal-nav-icon" aria-hidden="true">
                   <svg
@@ -1057,8 +1057,8 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
                 class="cal-nav-btn cal-nav-refresh"
                 onClick={props.onRefresh}
                 disabled={props.isRefreshing}
-                title="Hard reload & clear cache"
-                aria-label="Hard reload and clear cache"
+                title="Odśwież i wyczyść pamięć podręczną"
+                aria-label="Odśwież i wyczyść pamięć podręczną"
               >
                 <span class="cal-nav-icon" aria-hidden="true">
                   <svg
@@ -1171,7 +1171,7 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
         <div class="cal-body">
           <section
             class={isLoading ? 'cal-month-card cal-loading' : 'cal-month-card'}
-            aria-label="Month view"
+            aria-label="Widok miesiąca"
             onTouchStart={handleMonthTouchStart}
             onTouchMove={handleMonthTouchMove}
             onTouchEnd={handleMonthTouchEnd}
@@ -1224,7 +1224,7 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
 
           {/* Right Column: Selected Day Card (top) + Separate Calendars Card (bottom) */}
           <div class="cal-right-col">
-            <section class="cal-day-card" aria-label="Selected day agenda">
+            <section class="cal-day-card" aria-label="Plan wybranego dnia">
               <div class="cal-day-header">
                 <div class="cal-day-eyebrow-row">
                   <span class="cal-day-weekday">{selWeekday}</span>
@@ -1261,7 +1261,7 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
                   ) : null}
                   <span class="cal-day-count">
                     {selEvents.length === 0
-                      ? 'No events'
+                      ? 'Brak wydarzeń'
                       : selEvents.length === 1
                         ? '1 event'
                         : String(selEvents.length) + ' events'}
@@ -1304,7 +1304,7 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
                           }
                         >
                           <span class="cal-allday-badge">
-                            {ev.isHoliday ? 'Holiday' : 'All Day'}
+                            {ev.isHoliday ? 'Święto' : 'Cały dzień'}
                           </span>
                           <span class="cal-allday-title">{ev.title}</span>
                         </div>
@@ -1337,7 +1337,7 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
                             <span class="cal-event-time">
                               {formatEventTimeRange(ev, props.timeFormat)}
                             </span>
-                            {isNow ? <span class="cal-now-pill">NOW</span> : null}
+                            {isNow ? <span class="cal-now-pill">TERAZ</span> : null}
                             {multiCal && ev.calendarName ? (
                               <span class="cal-event-cal">{ev.calendarName}</span>
                             ) : null}
@@ -1354,11 +1354,11 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
 
                 {selAllDay.length === 0 && selTimed.length === 0 ? (
                   <div class="cal-empty-day">
-                    <div class="cal-empty-title">Clear day</div>
+                    <div class="cal-empty-title">Wolny dzień</div>
                     <div class="cal-empty-sub">
                       {!isConfigured
-                        ? 'Set CALENDAR_ICS_URLS in Vercel Env Vars (or .env.local) to sync your private calendar.'
-                        : 'No events scheduled'}
+                        ? 'Aby zsynchronizować kalendarz, ustaw CALENDAR_ICS_URLS w zmiennych środowiskowych.'
+                        : 'Brak zaplanowanych wydarzeń'}
                     </div>
                   </div>
                 ) : null}
@@ -1370,7 +1370,7 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
               <section
                 class="cal-sources-card"
                 role="group"
-                aria-label="Toggle calendars"
+                aria-label="Pokaż lub ukryj kalendarze"
               >
                 {calendars.map(function (cal) {
                   var isHidden = Boolean(hiddenCals[cal.id]);

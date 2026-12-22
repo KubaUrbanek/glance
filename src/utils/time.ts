@@ -1,46 +1,48 @@
 import type { TimeFormat } from '../types';
 
 export const WEEKDAYS_LONG = [
-  'Sunday',
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
+  'niedziela',
+  'poniedziałek',
+  'wtorek',
+  'środa',
+  'czwartek',
+  'piątek',
+  'sobota',
 ];
 
-export const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const WEEKDAYS_SHORT = ['niedz.', 'pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.'];
 
 export const MONTHS_LONG = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
+  'styczeń',
+  'luty',
+  'marzec',
+  'kwiecień',
+  'maj',
+  'czerwiec',
+  'lipiec',
+  'sierpień',
+  'wrzesień',
+  'październik',
+  'listopad',
+  'grudzień',
 ];
 
 export const MONTHS_SHORT = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
+  'sty',
+  'lut',
+  'mar',
+  'kwi',
+  'maj',
+  'cze',
+  'lip',
+  'sie',
+  'wrz',
+  'paź',
+  'lis',
+  'gru',
 ];
+
+var MONTHS_DATE = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
 
 export interface CityClockInfo {
   hoursDisplay: string;
@@ -70,19 +72,19 @@ export function formatHourMinute(h: number, m: number, timeFormat: TimeFormat): 
 export function formatTimeAgo(timeMs: number, nowMs: number, verbose?: boolean): string {
   var diffMin = Math.max(0, Math.round((nowMs - timeMs) / 60000));
   if (verbose) {
-    if (diffMin < 1) return 'Just now';
-    if (diffMin < 60) return String(diffMin) + 'm ago';
+    if (diffMin < 1) return 'Przed chwilą';
+    if (diffMin < 60) return String(diffMin) + ' min temu';
     var hrsV = Math.floor(diffMin / 60);
     var minsV = diffMin % 60;
     if (hrsV < 24) {
-      return minsV > 0 ? String(hrsV) + 'h ' + String(minsV) + 'm ago' : String(hrsV) + 'h ago';
+      return minsV > 0 ? String(hrsV) + ' godz. ' + String(minsV) + ' min temu' : String(hrsV) + ' godz. temu';
     }
-    return String(Math.floor(hrsV / 24)) + 'd ago';
+    return String(Math.floor(hrsV / 24)) + ' dni temu';
   }
-  if (diffMin < 60) return String(Math.max(1, diffMin)) + 'm ago';
+  if (diffMin < 60) return String(Math.max(1, diffMin)) + ' min temu';
   var hrs = Math.floor(diffMin / 60);
-  if (hrs < 24) return String(hrs) + 'h ago';
-  return String(Math.floor(hrs / 24)) + 'd ago';
+  if (hrs < 24) return String(hrs) + ' godz. temu';
+  return String(Math.floor(hrs / 24)) + ' dni temu';
 }
 
 /**
@@ -129,9 +131,9 @@ export function getCityClock(
     minute: minute,
     minutesSinceMidnight: hour24 * 60 + minute + second / 60,
     longDate:
-      WEEKDAYS_LONG[weekday] + ', ' + MONTHS_LONG[month] + ' ' + String(day),
+      WEEKDAYS_LONG[weekday] + ', ' + String(day) + ' ' + MONTHS_DATE[month],
     shortDate:
-      WEEKDAYS_SHORT[weekday] + ', ' + MONTHS_SHORT[month] + ' ' + String(day),
+      WEEKDAYS_SHORT[weekday] + ', ' + String(day) + ' ' + MONTHS_SHORT[month],
     daySerial: daySerial,
   };
 }
@@ -201,7 +203,7 @@ export function isNightQuietHours(
 
 export function formatWeekdayFromISO(isoDate: string, isFirstDay: boolean): string {
   if (isFirstDay) {
-    return 'Today';
+    return 'Dziś';
   }
   var parts = isoDate.split('-');
   if (parts.length !== 3) {

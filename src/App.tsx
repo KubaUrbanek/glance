@@ -3,9 +3,7 @@ import type {
   CarouselScheduleStep,
   CityConfig,
   CityWeather,
-  FXPairConfig,
   NightModeConfig,
-  StockCardMetric,
   TempUnit,
   WeatherKind,
   WeatherResponse,
@@ -29,22 +27,19 @@ import { AtmosphereCanvas } from './canvas/AtmosphereCanvas';
 import { TopControls } from './components/TopControls';
 import { HeroSpotlight } from './components/HeroSpotlight';
 import { InsightsBand } from './components/InsightsBand';
-import { CityCard } from './components/CityCard';
-import { STOCKS_STORAGE_KEY, StocksDashboard } from './components/StocksDashboard';
 import { CalendarDashboard } from './components/CalendarDashboard';
 import { NEWS_STORAGE_KEY, NewsDashboard } from './components/NewsDashboard';
 import { PhotosDashboard } from './components/PhotosDashboard';
-import { WORLD_STORAGE_KEY, WorldDashboard } from './components/WorldDashboard';
+import { HomeDashboard } from './components/HomeDashboard';
 import { PasscodeGate } from './components/PasscodeGate';
 import { RotateCountdown } from './components/RotateCountdown';
 import { AmbientScreen } from './components/AmbientScreen';
 
-var WEATHER_STORAGE_KEY = 'glance:lastDashboard:v1';
+var WEATHER_STORAGE_KEY = 'glance:lastDashboard:v2';
 var ANIM_STORAGE_KEY = 'glance:animEnabled:v1';
-var STOCK_METRIC_STORAGE_KEY = 'glance:stockCardMetric:v1';
 var ACTIVE_SLIDE_STORAGE_KEY = 'glance:activeSlide:v1';
 var UNITS_STORAGE_KEY = 'glance:units:v1';
-// Slide order (top to bottom): weather, stocks, calendar, world, news, photos
+// Slide order (top to bottom): weather, calendar, home, news, photos (keep existing slide IDs)
 var NEWS_SLIDE = 4;
 var PHOTOS_SLIDE = 5;
 var TOTAL_SLIDES = 6;
@@ -59,11 +54,10 @@ var DEFAULT_ROTATION_SCHEDULE: ResolvedRotationStep[] = [
   { slide: PHOTOS_SLIDE, seconds: 60 }, // photos
   { slide: 0, seconds: 15 }, // weather
   { slide: PHOTOS_SLIDE, seconds: 60 }, // photos
-  { slide: 1, seconds: 15 }, // stocks
   { slide: PHOTOS_SLIDE, seconds: 60 }, // photos
   { slide: 2, seconds: 15 }, // calendar
   { slide: PHOTOS_SLIDE, seconds: 60 }, // photos
-  { slide: 3, seconds: 15 }, // world
+  { slide: 3, seconds: 15 }, // home
   { slide: PHOTOS_SLIDE, seconds: 60 }, // photos
   { slide: NEWS_SLIDE, seconds: 30 }, // news
 ];
@@ -71,9 +65,8 @@ var DEFAULT_ROTATION_SCHEDULE: ResolvedRotationStep[] = [
 function slideNameToIndex(name: string): number {
   var lower = (name || '').toLowerCase();
   if (lower === 'weather') return 0;
-  if (lower === 'stocks' || lower === 'stock') return 1;
   if (lower === 'calendar') return 2;
-  if (lower === 'world' || lower === 'map') return 3;
+  if (lower === 'home') return 3;
   if (lower === 'news' || lower === 'headlines') return NEWS_SLIDE;
   if (lower === 'photos' || lower === 'photo') return PHOTOS_SLIDE;
   return -1;
@@ -82,18 +75,16 @@ function slideNameToIndex(name: string): number {
 function resolveEnabledSlides(
   raw: {
     weather?: boolean;
-    stocks?: boolean;
     calendar?: boolean;
-    world?: boolean;
+    home?: boolean;
     news?: boolean;
     photos?: boolean;
   } | undefined
 ): { [idx: number]: boolean } {
   var map: { [idx: number]: boolean } = {
     0: !raw || raw.weather !== false,
-    1: !raw || raw.stocks !== false,
     2: !raw || raw.calendar !== false,
-    3: !raw || raw.world !== false,
+    3: !raw || raw.home !== false,
     4: !raw || raw.news !== false,
     5: !raw || raw.photos !== false,
   };
@@ -220,7 +211,6 @@ function getDemoOverride(): DemoOverride | null {
 }
 
 var EMPTY_CITIES: CityConfig[] = [];
-var EMPTY_FX_PAIRS: FXPairConfig[] = [];
 var DEFAULT_NIGHT_MODE: NightModeConfig = {
   enabled: true,
   startHour: 23,
@@ -250,18 +240,6 @@ function readStoredAnimEnabled(): boolean {
 
 function writeStoredAnimEnabled(enabled: boolean): void {
   writeStorage(ANIM_STORAGE_KEY, enabled ? '1' : '0');
-}
-
-function readStoredStockMetric(): StockCardMetric {
-  var saved = readStorage(STOCK_METRIC_STORAGE_KEY);
-  if (saved === 'abs' || saved === 'pct' || saved === 'mcap') {
-    return saved;
-  }
-  return 'pct';
-}
-
-function writeStoredStockMetric(metric: StockCardMetric): void {
-  writeStorage(STOCK_METRIC_STORAGE_KEY, metric);
 }
 
 function readStoredUnits(): TempUnit | null {
@@ -326,8 +304,8 @@ function setThemeColorMeta(hex: string): void {
 
 var CACHED_DATA_KEYS = [
   WEATHER_STORAGE_KEY,
-  STOCKS_STORAGE_KEY,
-  WORLD_STORAGE_KEY,
+  'glance:lastStocks:v1',
+  'glance:lastWorld:v1',
   NEWS_STORAGE_KEY,
 ];
 
@@ -478,9 +456,6 @@ function DashboardShell(props: DashboardShellProps) {
     [activeSlide]
   );
 
-  var _selectedState = useState<string | null>(null);
-  var selectedCityId = _selectedState[0];
-  var setSelectedCityId = _selectedState[1];
 
   // Explicit °F/°C choice saved per device; null follows config.units
   var _unitOverrideState = useState<TempUnit | null>(function () {
@@ -495,11 +470,7 @@ function DashboardShell(props: DashboardShellProps) {
   var animEnabled = _animState[0];
   var setAnimEnabled = _animState[1];
 
-  var _stockMetricState = useState<StockCardMetric>(function () {
-    return readStoredStockMetric();
-  });
-  var stockMetric = _stockMetricState[0];
-  var setStockMetric = _stockMetricState[1];
+
 
   var _refreshState = useState<boolean>(false);
   var isRefreshing = _refreshState[0];
@@ -818,8 +789,6 @@ function DashboardShell(props: DashboardShellProps) {
             } else if (deployedVersionRef.current !== json.version) {
               writeCachedWeather(json);
               try {
-                window.localStorage.removeItem(STOCKS_STORAGE_KEY);
-                window.localStorage.removeItem(WORLD_STORAGE_KEY);
                 window.localStorage.removeItem(NEWS_STORAGE_KEY);
               } catch (_err) {
                 // Ignore storage errors
@@ -860,10 +829,6 @@ function DashboardShell(props: DashboardShellProps) {
   }, []);
 
   var cities = data && data.config ? data.config.cities : EMPTY_CITIES;
-  var fxPairs =
-    data && data.config && data.config.world && data.config.world.fxPairs
-      ? data.config.world.fxPairs
-      : EMPTY_FX_PAIRS;
   var configUnits: TempUnit = data && data.config ? data.config.units : 'F';
   var units: TempUnit = unitOverride || configUnits;
   var timeFormat = data && data.config ? data.config.timeFormat : '12h';
@@ -878,18 +843,6 @@ function DashboardShell(props: DashboardShellProps) {
     data.config.idleResetSeconds >= 5
       ? data.config.idleResetSeconds
       : 60;
-  var defaultStockSymbol =
-    data &&
-    data.config &&
-    data.config.stocks &&
-    data.config.stocks.symbols &&
-    data.config.stocks.symbols.length > 0
-      ? data.config.stocks.symbols[0].symbol
-      : 'GOOG';
-  var defaultStockRange =
-    data && data.config && data.config.stocks && data.config.stocks.defaultRange
-      ? data.config.stocks.defaultRange
-      : '1d';
   var dailyReloadHour =
     data && data.config && data.config.refresh
       ? data.config.refresh.dailyReloadHour
@@ -1067,37 +1020,8 @@ function DashboardShell(props: DashboardShellProps) {
   );
 
   var activeCity = homeCity;
-  if (selectedCityId && cities.length > 0) {
-    for (var j = 0; j < cities.length; j++) {
-      if (cities[j].id === selectedCityId) {
-        activeCity = cities[j];
-        break;
-      }
-    }
-  }
-  var activeWeather = activeCity ? weatherById[activeCity.id] : undefined;
-  var activeClock = getCityClock(
-    nowMs,
-    activeWeather ? activeWeather.utcOffsetSeconds : undefined,
-    timeFormat
-  );
-
-  // Auto-return Weather spotlight to Home city after configured idle period when viewing another city
-  var homeCityId = homeCity ? homeCity.id : null;
-  useEffect(
-    function () {
-      if (!selectedCityId || !homeCityId || selectedCityId === homeCityId) {
-        return;
-      }
-      var id = window.setTimeout(function () {
-        setSelectedCityId(null);
-      }, idleResetSec * 1000);
-      return function () {
-        window.clearTimeout(id);
-      };
-    },
-    [selectedCityId, homeCityId, idleResetSec, activityTick]
-  );
+  var activeWeather = homeWeather;
+  var activeClock = homeClock;
 
   function wakeFromAmbient() {
     var until = Date.now() + ambientResumeMsRef.current;
@@ -1210,19 +1134,10 @@ function DashboardShell(props: DashboardShellProps) {
     [topThemeColor]
   );
 
-  function handleSelectCity(cityId: string) {
-    setSelectedCityId(cityId);
-  }
-
   function handleToggleAnim() {
     var next = !animEnabled;
     setAnimEnabled(next);
     writeStoredAnimEnabled(next);
-  }
-
-  function handleSelectStockMetric(metric: StockCardMetric) {
-    setStockMetric(metric);
-    writeStoredStockMetric(metric);
   }
 
   function handleToggleUnits() {
@@ -1304,7 +1219,7 @@ function DashboardShell(props: DashboardShellProps) {
     if (!e.touches || e.touches.length !== 1) return;
     var ignore =
       isInsideClass(e.target, 'cal-day-list') ||
-      isInsideClass(e.target, 'stock-chart-wrap');
+      isInsideClass(e.target, 'local-weather-metrics');
     touchStartRef.current = {
       x: e.touches[0].clientX,
       y: e.touches[0].clientY,
@@ -1344,11 +1259,6 @@ function DashboardShell(props: DashboardShellProps) {
   if (activePos < 0) activePos = 0;
   var trackOffsetPx = -(activePos * viewportHeight);
   var isLightRail = activeSlide === 0 && themeMode === 'day';
-  var isMultiCityGrid = cities.length > 4;
-  var cityRows: CityConfig[][] = [];
-  for (var cr = 0; cr < cities.length; cr += 4) {
-    cityRows.push(cities.slice(cr, cr + 4));
-  }
 
   return (
     <div
@@ -1368,8 +1278,7 @@ function DashboardShell(props: DashboardShellProps) {
         <section
           class={
             'carousel-slide weather-slide theme-' +
-            themeMode +
-            (isMultiCityGrid ? ' weather-slide-multi' : '')
+            themeMode
           }
           aria-hidden={activeSlide !== 0}
         >
@@ -1416,88 +1325,16 @@ function DashboardShell(props: DashboardShellProps) {
                 <div class="boot-title">Glance</div>
                 <div class="boot-sub">
                   {loadError
-                    ? 'Waiting for connection (' + loadError + ')…'
-                    : 'Loading atmospheric data…'}
+                    ? 'Oczekiwanie na połączenie (' + loadError + ')…'
+                    : 'Wczytywanie pogody…'}
                 </div>
               </div>
             )}
 
-            {cityRows.length > 0 ? (
-              <section class="cities-grid" aria-label="Cities">
-                {cityRows.map(function (rowCities, rowIdx) {
-                  var rowClass =
-                    cities.length >= 4
-                      ? 'cities-row cities-row-compact'
-                      : 'cities-row';
-                  if (rowIdx > 0) {
-                    rowClass += ' cities-row-next';
-                  }
-                  return (
-                    <div class={rowClass} key={'city-row-' + String(rowIdx)}>
-                      {rowCities.map(function (city, colIdx) {
-                        var globalIdx = rowIdx * 4 + colIdx;
-                        var cityWeather = weatherById[city.id];
-                        var cityClock = getCityClock(
-                          nowMs,
-                          cityWeather ? cityWeather.utcOffsetSeconds : undefined,
-                          timeFormat
-                        );
-                        var isSelected = Boolean(
-                          activeCity && activeCity.id === city.id
-                        );
-                        return (
-                          <CityCard
-                            key={city.id}
-                            city={city}
-                            weather={cityWeather}
-                            clock={cityClock}
-                            homeDaySerial={homeClock.daySerial}
-                            homeOffsetSeconds={
-                              homeWeather ? homeWeather.utcOffsetSeconds : 0
-                            }
-                            units={units}
-                            isHome={globalIdx === 0}
-                            isSelected={isSelected}
-                            compact={cities.length >= 4}
-                            onSelect={handleSelectCity}
-                          />
-                        );
-                      })}
-                    </div>
-                  );
-                })}
-              </section>
-            ) : null}
           </main>
         </section>
         ) : null}
 
-        {/* Slide 1: Stocks Dashboard */}
-        {enabledSlides[1] ? (
-        <section class="carousel-slide" aria-hidden={activeSlide !== 1}>
-          <StocksDashboard
-            isActive={activeSlide === 1 && !ambientVisible}
-            preload={preloadReady && !ambientVisible}
-            timeFormat={timeFormat}
-            cardMetric={stockMetric}
-            defaultSymbol={defaultStockSymbol}
-            defaultRange={defaultStockRange}
-            idleResetSeconds={idleResetSec}
-            activityTick={activityTick}
-            onUnauthorized={props.onUnauthorized}
-            controls={
-              <TopControls
-                isRefreshing={isRefreshing}
-                showAnim={false}
-                showUnits={false}
-                stockMetric={stockMetric}
-                onSelectStockMetric={handleSelectStockMetric}
-                onRefresh={handleRefresh}
-              />
-            }
-          />
-        </section>
-        ) : null}
         {/* Slide 2: Calendar Dashboard */}
         {enabledSlides[2] ? (
         <section class="carousel-slide" aria-hidden={activeSlide !== 2}>
@@ -1524,26 +1361,13 @@ function DashboardShell(props: DashboardShellProps) {
           />
         </section>
         ) : null}
-        {/* Slide 3: World Day/Night Map & FX */}
         {enabledSlides[3] ? (
-        <section class="carousel-slide" aria-hidden={activeSlide !== 3}>
-          <WorldDashboard
-            isActive={activeSlide === 3 && !ambientVisible}
-            preload={preloadReady && !ambientVisible}
-            cities={cities}
-            fxPairs={fxPairs}
-            weatherById={weatherById}
-            nowMs={nowMs}
-            units={units}
-            timeFormat={timeFormat}
-            moonPhase={moonPhase}
-            idleResetSeconds={idleResetSec}
-            activityTick={activityTick}
-            isRefreshing={isRefreshing}
-            onRefresh={handleRefresh}
-            onUnauthorized={props.onUnauthorized}
-          />
-        </section>
+          <section class="carousel-slide" aria-hidden={activeSlide !== 3}>
+            <HomeDashboard
+              isActive={activeSlide === 3 && !ambientVisible}
+              onUnauthorized={props.onUnauthorized}
+            />
+          </section>
         ) : null}
         {/* Slide 4: Headlines (configurable RSS feeds) */}
         {enabledSlides[NEWS_SLIDE] ? (
@@ -1593,7 +1417,7 @@ function DashboardShell(props: DashboardShellProps) {
                 ? 'carousel-rail carousel-rail-photos'
                 : 'carousel-rail'
           }
-          aria-label="Switch dashboard"
+          aria-label="Wybierz ekran"
         >
         {enabledSlides[0] ? (
         <button
@@ -1610,10 +1434,10 @@ function DashboardShell(props: DashboardShellProps) {
           }}
           title={
             activeSlide === 0 && isRotatePaused
-              ? 'Weather (auto-rotate paused)'
-              : 'Weather dashboard'
+              ? 'Pogoda (rotacja wstrzymana)'
+              : 'Pogoda'
           }
-          aria-label="Weather dashboard"
+          aria-label="Pogoda"
           aria-current={activeSlide === 0 ? 'page' : undefined}
         >
           <svg
@@ -1637,45 +1461,6 @@ function DashboardShell(props: DashboardShellProps) {
         </button>
         ) : null}
 
-        {enabledSlides[1] ? (
-        <button
-          type="button"
-          class={
-            activeSlide === 1
-              ? isRotatePaused
-                ? 'rail-btn rail-btn-active rail-btn-paused'
-                : 'rail-btn rail-btn-active'
-              : 'rail-btn'
-          }
-          onClick={function () {
-            handleManualSlideSelect(1);
-          }}
-          title={
-            activeSlide === 1 && isRotatePaused
-              ? 'Stocks (auto-rotate paused)'
-              : 'Stocks dashboard'
-          }
-          aria-label="Stocks dashboard"
-          aria-current={activeSlide === 1 ? 'page' : undefined}
-        >
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.1"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            class="ctrl-svg"
-            aria-hidden="true"
-          >
-            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
-            <polyline points="16 7 22 7 22 13" />
-          </svg>
-        </button>
-        ) : null}
-
         {enabledSlides[2] ? (
         <button
           type="button"
@@ -1691,10 +1476,10 @@ function DashboardShell(props: DashboardShellProps) {
           }}
           title={
             activeSlide === 2 && isRotatePaused
-              ? 'Calendar (auto-rotate paused)'
-              : 'Calendar dashboard'
+              ? 'Kalendarz (rotacja wstrzymana)'
+              : 'Kalendarz'
           }
-          aria-label="Calendar dashboard"
+          aria-label="Kalendarz"
           aria-current={activeSlide === 2 ? 'page' : undefined}
         >
           <svg
@@ -1732,10 +1517,10 @@ function DashboardShell(props: DashboardShellProps) {
           }}
           title={
             activeSlide === 3 && isRotatePaused
-              ? 'World Map (auto-rotate paused)'
-              : 'World Map dashboard'
+              ? 'Dom (rotacja wstrzymana)'
+              : 'Dom'
           }
-          aria-label="World Map dashboard"
+          aria-label="Dom"
           aria-current={activeSlide === 3 ? 'page' : undefined}
         >
           <svg
@@ -1750,10 +1535,7 @@ function DashboardShell(props: DashboardShellProps) {
             class="ctrl-svg"
             aria-hidden="true"
           >
-            <circle cx="12" cy="12" r="9.5" />
-            <line x1="2.5" y1="12" x2="21.5" y2="12" />
-            <path d="M12 2.5a14 14 0 0 1 0 19" />
-            <path d="M12 2.5a14 14 0 0 0 0 19" />
+            <path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />
           </svg>
         </button>
         ) : null}
@@ -1773,10 +1555,10 @@ function DashboardShell(props: DashboardShellProps) {
           }}
           title={
             activeSlide === NEWS_SLIDE && isRotatePaused
-              ? 'Headlines (auto-rotate paused)'
-              : 'Headlines dashboard'
+              ? 'Wiadomości (rotacja wstrzymana)'
+              : 'Wiadomości'
           }
-          aria-label="Headlines dashboard"
+          aria-label="Wiadomości"
           aria-current={activeSlide === NEWS_SLIDE ? 'page' : undefined}
         >
           <svg
@@ -1813,10 +1595,10 @@ function DashboardShell(props: DashboardShellProps) {
           }}
           title={
             activeSlide === PHOTOS_SLIDE && isRotatePaused
-              ? 'Photos (auto-rotate paused)'
-              : 'Photos dashboard'
+              ? 'Zdjęcia (rotacja wstrzymana)'
+              : 'Zdjęcia'
           }
-          aria-label="Photos dashboard"
+          aria-label="Zdjęcia"
           aria-current={activeSlide === PHOTOS_SLIDE ? 'page' : undefined}
         >
           <svg

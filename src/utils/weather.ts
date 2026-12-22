@@ -8,31 +8,31 @@ export interface WeatherDescriptor {
 
 export function describeWMO(code: number): WeatherDescriptor {
   if (code === 0) {
-    return { label: 'Clear Sky', kind: 'clear' };
+    return { label: 'Bezchmurnie', kind: 'clear' };
   }
   if (code === 1) {
-    return { label: 'Mostly Clear', kind: 'clear' };
+    return { label: 'Pogodnie', kind: 'clear' };
   }
   if (code === 2) {
-    return { label: 'Partly Cloudy', kind: 'partly-cloudy' };
+    return { label: 'Częściowe zachmurzenie', kind: 'partly-cloudy' };
   }
   if (code === 3) {
-    return { label: 'Overcast', kind: 'cloudy' };
+    return { label: 'Pochmurno', kind: 'cloudy' };
   }
   if (code === 45 || code === 48) {
-    return { label: 'Foggy', kind: 'fog' };
+    return { label: 'Mgła', kind: 'fog' };
   }
   if (code === 51 || code === 53 || code === 55 || code === 56 || code === 57) {
-    return { label: 'Light Drizzle', kind: 'drizzle' };
+    return { label: 'Słaba mżawka', kind: 'drizzle' };
   }
   if (code === 61 || code === 80) {
-    return { label: 'Light Rain', kind: 'rain' };
+    return { label: 'Słaby deszcz', kind: 'rain' };
   }
   if (code === 63 || code === 66 || code === 81) {
-    return { label: 'Rain', kind: 'rain' };
+    return { label: 'Deszcz', kind: 'rain' };
   }
   if (code === 65 || code === 67 || code === 82) {
-    return { label: 'Heavy Rain', kind: 'rain' };
+    return { label: 'Silny deszcz', kind: 'rain' };
   }
   if (
     code === 71 ||
@@ -42,12 +42,12 @@ export function describeWMO(code: number): WeatherDescriptor {
     code === 85 ||
     code === 86
   ) {
-    return { label: 'Snow', kind: 'snow' };
+    return { label: 'Śnieg', kind: 'snow' };
   }
   if (code === 95 || code === 96 || code === 99) {
-    return { label: 'Thunderstorm', kind: 'storm' };
+    return { label: 'Burza', kind: 'storm' };
   }
-  return { label: 'Partly Cloudy', kind: 'partly-cloudy' };
+  return { label: 'Częściowe zachmurzenie', kind: 'partly-cloudy' };
 }
 
 function convertTemp(tempC: number, units: TempUnit): number {
@@ -77,12 +77,12 @@ export function formatTempDeltaYesterday(
   }
   var delta = units === 'C' ? Math.round(deltaC) : Math.round((deltaC * 9) / 5);
   if (delta === 0) {
-    return 'Same as yesterday';
+    return 'Bez zmian od wczoraj';
   }
   if (delta > 0) {
-    return '+' + String(delta) + '° vs yesterday';
+    return '+' + String(delta) + '° względem wczoraj';
   }
-  return String(delta) + '° vs yesterday';
+  return String(delta) + '° względem wczoraj';
 }
 
 /**
@@ -97,10 +97,10 @@ function formatLowVisibility(
   }
   if (units === 'C') {
     var km = meters / 1000;
-    return 'Reduced vis ' + (km < 2 ? km.toFixed(1) : String(Math.round(km))) + ' km';
+    return 'Ograniczona widoczność ' + (km < 2 ? km.toFixed(1) : String(Math.round(km))) + ' km';
   }
   var mi = meters / 1609.34;
-  return 'Reduced vis ' + (mi < 2 ? mi.toFixed(1) : String(Math.round(mi))) + ' mi';
+  return 'Ograniczona widoczność ' + (mi < 2 ? mi.toFixed(1) : String(Math.round(mi))) + ' mi';
 }
 
 /**
@@ -113,10 +113,10 @@ export function formatConditionsSummary(
 ): string | null {
   if (typeof weather.usAqi === 'number' && !isNaN(weather.usAqi)) {
     if (weather.usAqi >= 151) {
-      return 'Poor air quality';
+      return 'Zła jakość powietrza';
     }
     if (weather.usAqi >= 101) {
-      return 'Sensitive air quality';
+      return 'Słaba jakość powietrza';
     }
   }
 
@@ -127,26 +127,26 @@ export function formatConditionsSummary(
     }
     if (typeof weather.uvIndex === 'number' && !isNaN(weather.uvIndex)) {
       if (weather.uvIndex >= 8) {
-        return 'Very high UV';
+        return 'Bardzo wysoki UV';
       }
       if (weather.uvIndex >= 6) {
-        return 'High UV · Sunscreen';
+        return 'Wysoki UV';
       }
     }
   }
 
   if (weather.windKmh >= 45) {
-    return 'Windy · ' + formatWind(weather.windKmh, units);
+    return 'Silny wiatr · ' + formatWind(weather.windKmh, units);
   }
   if (weather.windKmh >= 30) {
-    return 'Breezy · ' + formatWind(weather.windKmh, units);
+    return 'Wietrznie · ' + formatWind(weather.windKmh, units);
   }
 
   if (typeof weather.dewPointC === 'number' && !isNaN(weather.dewPointC) && weather.dewPointC >= 18.5) {
-    return 'Muggy air';
+    return 'Parno';
   }
   if (typeof weather.humidity === 'number' && weather.humidity > 0 && weather.humidity <= 25) {
-    return 'Dry air';
+    return 'Suche powietrze';
   }
 
   return null;
@@ -165,16 +165,16 @@ export function formatDailySummary(
   if (typeof precipSumMm === 'number' && precipSumMm >= 0.5) {
     if (units === 'C') {
       var mmStr = precipSumMm < 10 ? precipSumMm.toFixed(1) : String(Math.round(precipSumMm));
-      return { label: 'Rain', value: mmStr + ' mm' };
+      return { label: 'Deszcz', value: mmStr + ' mm' };
     }
     var inches = precipSumMm / 25.4;
     var inStr = inches < 1 ? inches.toFixed(2) : inches.toFixed(1);
-    return { label: 'Rain', value: inStr + ' in' };
+    return { label: 'Deszcz', value: inStr + ' in' };
   }
   if (typeof sunshineSeconds === 'number' && sunshineSeconds >= 0) {
     var hrs = Math.round((sunshineSeconds / 3600) * 2) / 2;
     var hrStr = hrs % 1 === 0 ? String(hrs) : hrs.toFixed(1);
-    return { label: 'Sun', value: hrStr + 'h' };
+    return { label: 'Słońce', value: hrStr + 'h' };
   }
   return null;
 }
@@ -189,7 +189,7 @@ export function formatWeekOutlook(daily: DailyForecast[], units: TempUnit): stri
   var ahead = daily.slice(1);
 
   function dayName(idx: number): string {
-    return idx === 0 ? 'tomorrow' : formatWeekdayFromISO(ahead[idx].date, false);
+    return idx === 0 ? 'jutro' : formatWeekdayFromISO(ahead[idx].date, false);
   }
 
   // 1. Next wet spell (>= 50% chance), named by its weather (rain, snow, storms)
@@ -198,10 +198,10 @@ export function formatWeekOutlook(daily: DailyForecast[], units: TempUnit): stri
       var end = i;
       while (end + 1 < ahead.length && ahead[end + 1].precipProbMax >= 50) end++;
       var kind = describeWMO(ahead[i].weatherCode).kind;
-      var noun = kind === 'snow' ? 'Snow' : kind === 'storm' ? 'Storms' : 'Rain';
+      var noun = kind === 'snow' ? 'Śnieg' : kind === 'storm' ? 'Burze' : 'Deszcz';
       var when = end > i ? dayName(i) + '–' + dayName(end) : dayName(i);
-      if (i === 0 && end > i) when = 'from tomorrow';
-      return noun + ' likely ' + when;
+      if (i === 0 && end > i) when = 'od jutra';
+      return noun + ' możliwe: ' + when;
     }
   }
 
@@ -216,10 +216,10 @@ export function formatWeekOutlook(daily: DailyForecast[], units: TempUnit): stri
   var warmDelta = ahead[warmIdx].highC - todayHigh;
   var coolDelta = todayHigh - ahead[coolIdx].highC;
   if (warmDelta >= 5 && warmDelta >= coolDelta) {
-    return 'Warming to ' + formatTemp(ahead[warmIdx].highC, units) + ' by ' + dayName(warmIdx);
+    return 'Ocieplenie do ' + formatTemp(ahead[warmIdx].highC, units) + ' · ' + dayName(warmIdx);
   }
   if (coolDelta >= 5) {
-    return 'Cooling to ' + formatTemp(ahead[coolIdx].highC, units) + ' by ' + dayName(coolIdx);
+    return 'Ochłodzenie do ' + formatTemp(ahead[coolIdx].highC, units) + ' · ' + dayName(coolIdx);
   }
 
   // 3. A dry stretch (every remaining day under 20%)
@@ -228,7 +228,7 @@ export function formatWeekOutlook(daily: DailyForecast[], units: TempUnit): stri
     if (ahead[k].precipProbMax >= 20) allDry = false;
   }
   if (allDry) {
-    return 'Dry through ' + dayName(ahead.length - 1);
+    return 'Bez opadów do: ' + dayName(ahead.length - 1);
   }
   return null;
 }
@@ -240,70 +240,70 @@ export interface RatingDescriptor {
 
 export function describeDewPoint(dewPointC: number): RatingDescriptor {
   if (dewPointC < 10) {
-    return { label: 'Crisp', color: '#60a5fa' };
+    return { label: 'Rześko', color: '#60a5fa' };
   }
   if (dewPointC < 15.5) {
-    return { label: 'Comfy', color: '#4ade80' };
+    return { label: 'Komfortowo', color: '#4ade80' };
   }
   if (dewPointC < 18.5) {
-    return { label: 'Mild', color: '#a3e635' };
+    return { label: 'Łagodnie', color: '#a3e635' };
   }
   if (dewPointC < 21) {
-    return { label: 'Humid', color: '#facc15' };
+    return { label: 'Wilgotno', color: '#facc15' };
   }
-  return { label: 'Muggy', color: '#fb923c' };
+  return { label: 'Parno', color: '#fb923c' };
 }
 
 export function describePM25(pm25: number): RatingDescriptor {
   if (pm25 <= 9) {
-    return { label: 'Good', color: '#4ade80' };
+    return { label: 'Dobra', color: '#4ade80' };
   }
   if (pm25 <= 35.4) {
-    return { label: 'Moderate', color: '#facc15' };
+    return { label: 'Umiarkowana', color: '#facc15' };
   }
   if (pm25 <= 55.4) {
-    return { label: 'Sensitive', color: '#fb923c' };
+    return { label: 'Słaba', color: '#fb923c' };
   }
   if (pm25 <= 125.4) {
-    return { label: 'Unhealthy', color: '#f87171' };
+    return { label: 'Zła', color: '#f87171' };
   }
   if (pm25 <= 225.4) {
-    return { label: 'Very Unhealthy', color: '#c084fc' };
+    return { label: 'Bardzo zła', color: '#c084fc' };
   }
-  return { label: 'Hazardous', color: '#f43f5e' };
+  return { label: 'Alarmowa', color: '#f43f5e' };
 }
 
 export function describeAQI(aqi: number): RatingDescriptor {
   if (aqi <= 50) {
-    return { label: 'Good', color: '#4ade80' };
+    return { label: 'Dobra', color: '#4ade80' };
   }
   if (aqi <= 100) {
-    return { label: 'Moderate', color: '#facc15' };
+    return { label: 'Umiarkowana', color: '#facc15' };
   }
   if (aqi <= 150) {
-    return { label: 'Sensitive', color: '#fb923c' };
+    return { label: 'Słaba', color: '#fb923c' };
   }
   if (aqi <= 200) {
-    return { label: 'Unhealthy', color: '#f87171' };
+    return { label: 'Zła', color: '#f87171' };
   }
   if (aqi <= 300) {
-    return { label: 'Very Unhealthy', color: '#c084fc' };
+    return { label: 'Bardzo zła', color: '#c084fc' };
   }
-  return { label: 'Hazardous', color: '#f43f5e' };
+  return { label: 'Alarmowa', color: '#f43f5e' };
 }
 
 export function describeUV(uv: number): RatingDescriptor {
   if (uv < 3) {
-    return { label: 'Low', color: '#4ade80' };
+    return { label: 'Niski', color: '#4ade80' };
   }
   if (uv < 6) {
-    return { label: 'Moderate', color: '#facc15' };
+    return { label: 'Umiarkowana', color: '#facc15' };
   }
   if (uv < 8) {
-    return { label: 'High', color: '#fb923c' };
+    return { label: 'Wysoki', color: '#fb923c' };
   }
   if (uv < 11) {
-    return { label: 'Very High', color: '#f87171' };
+    return { label: 'Bardzo wysoki', color: '#f87171' };
   }
-  return { label: 'Extreme', color: '#c084fc' };
+  return { label: 'Skrajny', color: '#c084fc' };
 }

@@ -109,14 +109,14 @@ function addObservedFederalHoliday(
     // Saturday -> observed on Friday
     var fri = new Date(year, month - 1, day - 1);
     map[toDateKey(fri.getFullYear(), fri.getMonth() + 1, fri.getDate())] = {
-      title: title + ' (Observed)',
+      title: title + ' (dzień wolny)',
       isDayOff: true,
     };
   } else if (wd === 0) {
     // Sunday -> observed on Monday
     var mon = new Date(year, month - 1, day + 1);
     map[toDateKey(mon.getFullYear(), mon.getMonth() + 1, mon.getDate())] = {
-      title: title + ' (Observed)',
+      title: title + ' (dzień wolny)',
       isDayOff: true,
     };
   }
@@ -124,46 +124,46 @@ function addObservedFederalHoliday(
 
 export function getUSHolidaysForYear(year: number): { [dateKey: string]: USHolidayInfo } {
   var map: { [dateKey: string]: USHolidayInfo } = {};
-  // Christmas Eve (observance, may be upgraded if Dec 25 falls on Saturday)
-  map[toDateKey(year, 12, 24)] = { title: 'Christmas Eve', isDayOff: false };
+  // Wigilia (observance, may be upgraded if Dec 25 falls on Saturday)
+  map[toDateKey(year, 12, 24)] = { title: 'Wigilia', isDayOff: false };
 
   // 11 Official US Federal Holidays (day off)
-  addObservedFederalHoliday(map, year, 1, 1, "New Year's Day");
+  addObservedFederalHoliday(map, year, 1, 1, "Nowy Rok");
   map[toDateKey(year, 1, nthWeekdayOfMonth(year, 1, 1, 3))] = {
-    title: 'MLK Jr. Day',
+    title: 'Dzień Martina Luthera Kinga Jr.',
     isDayOff: true,
   };
   map[toDateKey(year, 2, nthWeekdayOfMonth(year, 2, 1, 3))] = {
-    title: "Presidents' Day",
+    title: "Dzień Prezydentów USA",
     isDayOff: true,
   };
   map[toDateKey(year, 5, nthWeekdayOfMonth(year, 5, 1, -1))] = {
-    title: 'Memorial Day',
+    title: 'Dzień Pamięci USA',
     isDayOff: true,
   };
   if (year >= 2021) {
     addObservedFederalHoliday(map, year, 6, 19, 'Juneteenth');
   }
-  addObservedFederalHoliday(map, year, 7, 4, 'Independence Day');
+  addObservedFederalHoliday(map, year, 7, 4, 'Dzień Niepodległości USA');
   map[toDateKey(year, 9, nthWeekdayOfMonth(year, 9, 1, 1))] = {
-    title: 'Labor Day',
+    title: 'Święto Pracy USA',
     isDayOff: true,
   };
   map[toDateKey(year, 10, nthWeekdayOfMonth(year, 10, 1, 2))] = {
-    title: 'Indigenous Peoples Day',
+    title: 'Dzień Ludności Rdzennej',
     isDayOff: true,
   };
-  addObservedFederalHoliday(map, year, 11, 11, 'Veterans Day');
+  addObservedFederalHoliday(map, year, 11, 11, 'Dzień Weteranów USA');
   map[toDateKey(year, 11, nthWeekdayOfMonth(year, 11, 4, 4))] = {
-    title: 'Thanksgiving',
+    title: 'Święto Dziękczynienia',
     isDayOff: true,
   };
-  addObservedFederalHoliday(map, year, 12, 25, 'Christmas Day');
+  addObservedFederalHoliday(map, year, 12, 25, 'Boże Narodzenie');
 
-  // If next year's Jan 1 is Saturday, Dec 31 of this year is New Year's Day (Observed)
+  // If next year's Jan 1 is Saturday, Dec 31 of this year is Nowy Rok (dzień wolny)
   if (new Date(year + 1, 0, 1).getDay() === 6) {
     map[toDateKey(year, 12, 31)] = {
-      title: "New Year's Day (Observed)",
+      title: "Nowy Rok (dzień wolny)",
       isDayOff: true,
     };
   }
@@ -425,7 +425,7 @@ function formatHHMM(hhmm: string | undefined, timeFormat: TimeFormat): string {
 }
 
 export function formatEventTimeRange(ev: CalendarEvent, timeFormat: TimeFormat): string {
-  if (ev.allDay) return 'All Day';
+  if (ev.allDay) return 'Cały dzień';
   var start = formatHHMM(ev.startTime, timeFormat);
   var end = formatHHMM(ev.endTime, timeFormat);
   if (!end || end === start) return start;
@@ -460,8 +460,8 @@ export function formatTripCountdown(
     var dayNum = -daysUntil + 1;
     var badge =
       trip.days > 1
-        ? 'Day ' + String(dayNum) + '/' + String(trip.days)
-        : 'Today';
+        ? 'Dzień ' + String(dayNum) + '/' + String(trip.days)
+        : 'Dziś';
     return {
       badge: badge,
       dateLabel: '',
@@ -471,7 +471,7 @@ export function formatTripCountdown(
   }
   if (daysUntil === 0) {
     return {
-      badge: 'Today',
+      badge: 'Dziś',
       dateLabel: '',
       isOngoing: true,
       isSoon: true,
@@ -479,7 +479,7 @@ export function formatTripCountdown(
   }
   if (daysUntil === 1) {
     return {
-      badge: 'Tomorrow',
+      badge: 'Jutro',
       dateLabel: '',
       isOngoing: false,
       isSoon: true,
@@ -525,12 +525,12 @@ export function getNextUpcomingHoliday(
 }
 
 export function formatRelativeDayLabel(selectedKey: string, todayKey: string): string {
-  if (selectedKey === todayKey) return 'Today';
+  if (selectedKey === todayKey) return 'Dziś';
   var diffDays = diffDateKeys(todayKey, selectedKey);
-  if (diffDays === 1) return 'Tomorrow';
-  if (diffDays === -1) return 'Yesterday';
+  if (diffDays === 1) return 'Jutro';
+  if (diffDays === -1) return 'Wczoraj';
   if (diffDays > 1 && diffDays <= 30) return 'In ' + String(diffDays) + 'd';
-  if (diffDays < -1 && diffDays >= -30) return String(-diffDays) + 'd ago';
+  if (diffDays < -1 && diffDays >= -30) return String(-diffDays) + ' dni temu';
   return '';
 }
 

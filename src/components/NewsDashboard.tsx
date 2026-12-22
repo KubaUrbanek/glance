@@ -152,7 +152,7 @@ export function NewsDashboard(props: NewsDashboardProps) {
         return json;
       })
       .catch(function (err) {
-        setLoadError(err && err.message ? String(err.message) : 'Network error');
+        setLoadError(err && err.message ? String(err.message) : 'Błąd sieci');
         return null;
       });
   }
@@ -235,7 +235,7 @@ export function NewsDashboard(props: NewsDashboardProps) {
       <div class="dashboard-content news-content">
         <header class="news-header">
           <div class="news-header-left">
-            <h1 class="news-title">Headlines</h1>
+            <h1 class="news-title">Wiadomości</h1>
             {dateLabel ? <span class="news-date-tag">{dateLabel}</span> : null}
           </div>
           <div class="news-header-center">
@@ -249,7 +249,7 @@ export function NewsDashboard(props: NewsDashboardProps) {
           <div class="news-header-right">
             {data && data.fetchedAt ? (
               <span class="news-updated">
-                Updated {formatTimeAgo(new Date(data.fetchedAt).getTime(), nowMs)}
+                Aktualizacja: {formatTimeAgo(new Date(data.fetchedAt).getTime(), nowMs)}
               </span>
             ) : null}
           </div>
@@ -257,15 +257,14 @@ export function NewsDashboard(props: NewsDashboardProps) {
 
         {notConfigured ? (
           <div class="news-setup">
-            <div class="news-setup-title">No news feeds configured</div>
+            <div class="news-setup-title">Brak skonfigurowanych kanałów RSS</div>
             <div class="news-setup-hint">
-              Set <code>NEWS_FEEDS</code> in Vercel Env Vars (or .env.local) to a JSON list of RSS
-              feeds, e.g. <code>[{'{'}"name":"Hacker News","url":"https://news.ycombinator.com/rss"{'}'}]</code>
+              Ustaw <code>NEWS_FEEDS</code> w zmiennych środowiskowych jako listę kanałów RSS w formacie JSON, np. <code>[{'{'}"name":"Hacker News","url":"https://news.ycombinator.com/rss"{'}'}]</code>
             </div>
           </div>
         ) : feeds.length === 0 ? (
           <div class="news-setup">
-            <div class="news-setup-hint">{loadError ? 'Unavailable · ' + loadError : 'Loading…'}</div>
+            <div class="news-setup-hint">{loadError ? 'Niedostępne · ' + loadError : 'Wczytywanie…'}</div>
           </div>
         ) : (
           <div class="news-grid">
@@ -288,7 +287,7 @@ export function NewsDashboard(props: NewsDashboardProps) {
                   <ol class="news-list">
                     {feed.items.length === 0 ? (
                       <li class="news-empty">
-                        {feed.error ? 'Unavailable · ' + feed.error : 'No items'}
+                        {feed.error ? 'Niedostępne · ' + feed.error : 'Brak artykułów'}
                       </li>
                     ) : null}
                     {feed.items.map(function (item, itemIdx) {
@@ -356,7 +355,7 @@ export function NewsDashboard(props: NewsDashboardProps) {
               {tldr && tldr.url === detail.item.url && tldr.status === 'ok' ? (
                 <div class="news-tldr">
                   <div class="news-tldr-label">
-                    TL;DR<span class="news-tldr-kind">AI summary</span>
+                    TL;DR<span class="news-tldr-kind">Streszczenie AI</span>
                   </div>
                   <div class="news-popover-body">{tldr.text}</div>
                 </div>
@@ -366,7 +365,7 @@ export function NewsDashboard(props: NewsDashboardProps) {
                     TL;DR
                     <span class="news-tldr-kind">
                       <span class="news-tldr-spark" aria-hidden="true">✦</span>
-                      Generating AI summary…
+                      Tworzenie streszczenia…
                     </span>
                   </div>
                   <div class="news-tldr-skeleton" aria-hidden="true">
@@ -377,7 +376,7 @@ export function NewsDashboard(props: NewsDashboardProps) {
                 </div>
               ) : tldr && tldr.url === detail.item.url && tldr.status === 'none' ? (
                 <div class="news-tldr-unavailable">
-                  AI summary unavailable{tldr.reason ? ' · ' + tldr.reason : ''}
+                  Streszczenie niedostępne{tldr.reason ? ' · ' + tldr.reason : ''}
                 </div>
               ) : null}
               <div class="news-popover-meta">
@@ -393,7 +392,7 @@ export function NewsDashboard(props: NewsDashboardProps) {
                 logoText={(detail.feedName || '?').charAt(0).toUpperCase()}
                 logoColor={detail.accent}
               />
-              <div class="news-popover-hint">Scan to open on your phone</div>
+              <div class="news-popover-hint">Zeskanuj, aby otworzyć na telefonie</div>
             </div>
           </div>
         </div>

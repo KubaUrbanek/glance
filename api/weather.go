@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -60,6 +61,9 @@ type CityWeather struct {
 	DewPointC           float64          `json:"dewPointC"`
 	Humidity            int              `json:"humidity"`
 	WindKmh             float64          `json:"windKmh"`
+	PressureHpa         *float64         `json:"pressureHpa,omitempty"`
+	WindGustKmh         *float64         `json:"windGustKmh,omitempty"`
+	WindDirection       *float64         `json:"windDirection,omitempty"`
 	VisibilityM         float64          `json:"visibilityM"`
 	WeatherCode         int              `json:"weatherCode"`
 	IsDay               bool             `json:"isDay"`
@@ -96,16 +100,19 @@ type omLocation struct {
 }
 
 type omCurrent struct {
-	Time                string  `json:"time"`
-	Temperature2m       float64 `json:"temperature_2m"`
-	ApparentTemperature float64 `json:"apparent_temperature"`
-	DewPoint2m          float64 `json:"dew_point_2m"`
-	RelativeHumidity2m  int     `json:"relative_humidity_2m"`
-	WeatherCode         int     `json:"weather_code"`
-	WindSpeed10m        float64 `json:"wind_speed_10m"`
-	Visibility          float64 `json:"visibility"`
-	IsDay               int     `json:"is_day"`
-	CloudCover          int     `json:"cloud_cover"`
+	Time                string   `json:"time"`
+	Temperature2m       float64  `json:"temperature_2m"`
+	ApparentTemperature float64  `json:"apparent_temperature"`
+	DewPoint2m          float64  `json:"dew_point_2m"`
+	RelativeHumidity2m  int      `json:"relative_humidity_2m"`
+	WeatherCode         int      `json:"weather_code"`
+	WindSpeed10m        float64  `json:"wind_speed_10m"`
+	PressureMSL         *float64 `json:"pressure_msl"`
+	WindGusts10m        *float64 `json:"wind_gusts_10m"`
+	WindDirection10m    *float64 `json:"wind_direction_10m"`
+	Visibility          float64  `json:"visibility"`
+	IsDay               int      `json:"is_day"`
+	CloudCover          int      `json:"cloud_cover"`
 }
 
 type omMinutely15 struct {
@@ -162,7 +169,19 @@ func WeatherHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	forceRefresh := r.URL.Query().Get("refresh") == "1"
-	weather, err := fetchAllWeatherCached(cfg.Cities, forceRefresh)
+	cities := append([]config.CityConfig(nil), cfg.Cities...)
+	if len(cities) > 0 && cities[0].ID == "opole" {
+		var point [2]float64
+		if raw := os.Getenv("GLANCE_OPOLE_POINT"); raw != "" {
+			if err := json.Unmarshal([]byte(raw), &point); err != nil ||
+				point[0] < 50.6 || point[0] > 50.8 || point[1] < 17.8 || point[1] > 18.1 {
+				auth.WriteJSONError(w, http.StatusInternalServerError, "Nieprawidłowa lokalizacja prognozy")
+				return
+			}
+			cities[0].Lat, cities[0].Lon = point[0], point[1]
+		}
+	}
+	weather, err := fetchAllWeatherCached(cities, forceRefresh)
 	if err != nil {
 		auth.WriteJSONError(w, http.StatusBadGateway, fmt.Sprintf("failed to fetch weather: %v", err))
 		return
@@ -261,7 +280,7 @@ func fetchAllWeather(cities []config.CityConfig) ([]CityWeather, error) {
 		params.Set("latitude", latCSV)
 		params.Set("longitude", lonCSV)
 		params.Set("timezone", "auto")
-		params.Set("current", "temperature_2m,apparent_temperature,dew_point_2m,relative_humidity_2m,weather_code,wind_speed_10m,visibility,is_day,cloud_cover")
+		params.Set("current", "temperature_2m,apparent_temperature,dew_point_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl,visibility,is_day,cloud_cover")
 		params.Set("minutely_15", "precipitation")
 		params.Set("hourly", "temperature_2m,weather_code,precipitation_probability,is_day")
 		params.Set("daily", "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunshine_duration,uv_index_max,sunrise,sunset")
@@ -403,6 +422,9 @@ func mapLocationWeather(cityID string, loc omLocation, air *omAirLocation) CityW
 		Humidity:            loc.Current.RelativeHumidity2m,
 		WindKmh:             loc.Current.WindSpeed10m,
 		VisibilityM:         loc.Current.Visibility,
+		PressureHpa:         loc.Current.PressureMSL,
+		WindGustKmh:         loc.Current.WindGusts10m,
+		WindDirection:       loc.Current.WindDirection10m,
 		WeatherCode:         loc.Current.WeatherCode,
 		IsDay:               loc.Current.IsDay == 1,
 		CloudCover:          loc.Current.CloudCover,
@@ -493,10 +515,10 @@ func computeRainNowcast(currentISO string, m15 omMinutely15) string {
 	for offset := 1; offset < maxSlots; offset++ {
 		isWet := m15.Precipitation[startIdx+offset] >= rainThresholdMm
 		if !rainingNow && isWet {
-			return fmt.Sprintf("Rain in ~%d min", offset*15)
+			return fmt.Sprintf("Deszcz za ok. %d min", offset*15)
 		}
 		if rainingNow && !isWet {
-			return fmt.Sprintf("Rain ending in ~%d min", offset*15)
+			return fmt.Sprintf("Koniec deszczu za ok. %d min", offset*15)
 		}
 	}
 	return ""

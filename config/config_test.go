@@ -11,9 +11,8 @@ func TestParseAndNormalizeCarouselSchedule(t *testing.T) {
 
 	want := []CarouselScheduleStep{
 		{Slide: "weather", Seconds: 15},
-		{Slide: "stocks", Seconds: 15},
 		{Slide: "calendar", Seconds: 15},
-		{Slide: "world", Seconds: 15},
+		{Slide: "home", Seconds: 15},
 		{Slide: "news", Seconds: 30},
 		{Slide: "photos", Seconds: 30},
 	}

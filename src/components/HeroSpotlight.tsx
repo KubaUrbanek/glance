@@ -190,15 +190,15 @@ function getRainHeadsUp(
   }
   var desc = describeWMO(weather.weatherCode);
   if (desc.kind === 'storm') {
-    return 'Thunderstorm active';
+    return 'Trwa burza';
   }
   var next3 = weather.hourly ? weather.hourly.slice(0, 3) : [];
   for (var i = 0; i < next3.length; i++) {
     if (next3[i].precipProb >= 60) {
       return (
-        'Rain ' +
+        'Deszcz ' +
         String(next3[i].precipProb) +
-        '% at ' +
+        '% o ' +
         formatHourlyLabel(next3[i].time, timeFormat)
       );
     }
@@ -241,7 +241,7 @@ export function HeroSpotlight(props: HeroSpotlightProps) {
           <div class="hero-location-row">
             <span
               class={props.isStale ? 'status-dot status-dot-stale' : 'status-dot'}
-              title={props.isStale ? 'Using cached weather' : 'Live'}
+              title={props.isStale ? 'Ostatnie zapisane dane' : 'Aktualne'}
             />
             <span class="hero-location-label">
               {city.name}
@@ -275,15 +275,15 @@ export function HeroSpotlight(props: HeroSpotlightProps) {
               <div class="hero-condition">{desc.label}</div>
               <div class="hero-meta-row">
                 <span class="hero-meta-item">
-                  Feels {formatTemp(weather.feelsLikeC, units)}
+                  Odczuwalna {formatTemp(weather.feelsLikeC, units)}
                 </span>
                 <span class="hero-meta-sep">·</span>
                 <span class="hero-meta-item">
-                  H {formatTemp(weather.highC, units)}
+                  Maks. {formatTemp(weather.highC, units)}
                 </span>
                 <span class="hero-meta-sep">·</span>
                 <span class="hero-meta-item">
-                  L {formatTemp(weather.lowC, units)}
+                  Min. {formatTemp(weather.lowC, units)}
                 </span>
                 {deltaText ? (
                   <span>
@@ -294,7 +294,7 @@ export function HeroSpotlight(props: HeroSpotlightProps) {
               </div>
             </div>
           ) : (
-            <div class="hero-weather-loading">Loading weather…</div>
+            <div class="hero-weather-loading">Wczytywanie pogody…</div>
           )}
         </div>
       </div>
@@ -314,7 +314,7 @@ export function HeroSpotlight(props: HeroSpotlightProps) {
                     </div>
                     <div class="hourly-temp-row">
                       <span class="hourly-sun-label">
-                        {item.event === 'sunrise' ? 'Sunrise' : 'Sunset'}
+                        {item.event === 'sunrise' ? 'Wschód' : 'Zachód'}
                       </span>
                     </div>
                   </div>

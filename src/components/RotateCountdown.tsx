@@ -94,7 +94,7 @@ export function RotateCountdown(props: RotateCountdownProps) {
   return (
     <div
       class={cls}
-      aria-label={props.paused ? 'Auto-rotate paused' : 'Next slide in ' + String(secondsLeft) + ' seconds'}
+      aria-label={props.paused ? 'Rotacja wstrzymana' : 'Następny ekran za ' + String(secondsLeft) + ' s'}
     >
       {props.paused ? (
         <svg

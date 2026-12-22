@@ -492,7 +492,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
       })
       .catch(function (err) {
         if (unmountedRef.current) return null;
-        setLoadError(err && err.message ? String(err.message) : 'Network error');
+        setLoadError(err && err.message ? String(err.message) : 'Błąd sieci');
         setIsLoading(false);
         return null;
       });
@@ -836,7 +836,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
             {renderCollageFrame(currentFrame, locationsById)}
           </div>
           {holidayTheme ? <HolidayFrame theme={holidayTheme} /> : null}
-          <div class={ambientHudClass} aria-label="Current time and weather">
+          <div class={ambientHudClass} aria-label="Bieżący czas i pogoda">
             <span class="photo-ambient-time">
               {ambientClk.hoursDisplay}:{ambientClk.minutesDisplay}
               {ambientClk.ampm ? (
@@ -880,23 +880,23 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
             </svg>
             <div class="photos-empty-title">
               {isLoading
-                ? 'Loading shared album…'
+                ? 'Wczytywanie udostępnionego albumu…'
                 : !isConfigured
-                  ? 'Google Photos Frame'
+                  ? 'Ramka Google Photos'
                   : loadError
-                    ? 'Unable to load album'
-                    : 'No photos found'}
+                    ? 'Nie udało się wczytać albumu'
+                    : 'Brak zdjęć'}
             </div>
             <div class="photos-empty-sub">
               {isLoading
-                ? 'Fetching photos & building collages'
+                ? 'Pobieranie zdjęć i tworzenie kolaży'
                 : !isConfigured
-                  ? 'Set PHOTOS_ALBUM_URL in Vercel Env Vars (or .env.local) to a Google Photos shared album link (https://photos.app.goo.gl/...).'
+                  ? 'Ustaw PHOTOS_ALBUM_URL w zmiennych środowiskowych jako link do udostępnionego albumu Google Photos.'
                   : loadError
                     ? loadError
                     : resp && resp.warnings && resp.warnings.length > 0
                       ? resp.warnings[0]
-                      : 'Check that link sharing is enabled on your Google Photos album.'}
+                      : 'Sprawdź, czy album Google Photos można otworzyć za pomocą linku.'}
             </div>
             {!isLoading ? (
               <button
@@ -907,7 +907,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
                 }}
                 disabled={props.isRefreshing}
               >
-                {props.isRefreshing ? 'Refreshing…' : 'Refresh'}
+                {props.isRefreshing ? 'Odświeżanie…' : 'Odśwież'}
               </button>
             ) : null}
           </div>

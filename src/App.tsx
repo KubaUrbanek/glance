@@ -443,6 +443,8 @@ function DashboardShell(props: DashboardShellProps) {
     return readStoredActiveSlide();
   });
   var activeSlide = _slideState[0];
+  const [photosPaused, setPhotosPaused] = useState(false);
+  const holdPhotos = activeSlide === PHOTOS_SLIDE && photosPaused;
   var setActiveSlide = _slideState[1];
 
   var prevSavedSlideRef = useRef<number>(activeSlide);
@@ -637,6 +639,7 @@ function DashboardShell(props: DashboardShellProps) {
     var target: HTMLDivElement = rootEl;
 
     function handleInteraction(e: Event) {
+      if (isInsideClass(e.target, 'photo-playback')) return;
       if (e && e.isTrusted === false) return;
       if (e.type === 'touchstart') {
         gestureActiveRef.current = true;
@@ -950,7 +953,7 @@ function DashboardShell(props: DashboardShellProps) {
   useEffect(
     function () {
       var schedule = rotationScheduleRef.current;
-      if (!autoRotate || ambientVisible || schedule.length === 0) {
+      if (holdPhotos || !autoRotate || ambientVisible || schedule.length === 0) {
         setIsRotatePaused(false);
         setRotateTargetMs(0);
         return;
@@ -1016,7 +1019,7 @@ function DashboardShell(props: DashboardShellProps) {
         }
       };
     },
-    [autoRotate, ambientVisible, rotateIntervalSec, rotationScheduleKey, manualPauseSec, activeSlide, pauseBump]
+    [autoRotate, ambientVisible, rotateIntervalSec, rotationScheduleKey, manualPauseSec, activeSlide, pauseBump, holdPhotos]
   );
 
   var activeCity = homeCity;
@@ -1390,15 +1393,9 @@ function DashboardShell(props: DashboardShellProps) {
           <PhotosDashboard
             isActive={activeSlide === PHOTOS_SLIDE && !ambientVisible}
             slideIntervalSeconds={photoSlideIntervalSec}
-            holidayThemes={
-              data && data.config && data.config.photos
-                ? data.config.photos.holidayThemes
-                : undefined
-            }
-            nowMs={nowMs}
-            units={units}
-            timeFormat={timeFormat}
-            homeWeather={cities.length > 0 ? weatherById[cities[0].id] : undefined}
+            clock={homeClock}
+            paused={photosPaused}
+            onTogglePause={() => setPhotosPaused(paused => !paused)}
             isRefreshing={isRefreshing}
             onRefresh={handleRefresh}
             onUnauthorized={props.onUnauthorized}

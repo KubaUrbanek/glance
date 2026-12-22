@@ -17,10 +17,12 @@ import (
 )
 
 type homeTile struct {
-	Entity string `json:"entity"`
-	Label  string `json:"label"`
-	State  string `json:"state"`
-	Unit   string `json:"unit,omitempty"`
+	Entity  string `json:"entity"`
+	Label   string `json:"label"`
+	State   string `json:"state"`
+	Match   string `json:"match,omitempty"`
+	Control bool   `json:"control,omitempty"`
+	Unit    string `json:"unit,omitempty"`
 }
 
 type homeSnapshot struct {
@@ -30,7 +32,7 @@ type homeSnapshot struct {
 
 const homeSnapshotKey = "glance:home:snapshot:v1"
 
-var homeEntityID = regexp.MustCompile(`^(sensor|binary_sensor|light|switch|fan|climate|vacuum|cover)\.[a-z0-9_]+$`)
+var homeEntityID = regexp.MustCompile(`^(scene|sensor|binary_sensor|light|switch|fan|climate|vacuum|cover)\.[a-z0-9_]+$`)
 var homeClient = &http.Client{
 	Timeout: 5 * time.Second,
 	CheckRedirect: func(*http.Request, []*http.Request) error {
@@ -89,7 +91,16 @@ func HomeHandler(w http.ResponseWriter, r *http.Request) {
 			readHomeSnapshot(w, r)
 		}
 	case http.MethodPost:
-		writeHomeSnapshot(w, r)
+		switch r.Header.Get("X-Glance-Home") {
+		case "control":
+			controlHome(w, r)
+		case "claim":
+			claimHome(w, r)
+		case "":
+			writeHomeSnapshot(w, r)
+		default:
+			w.WriteHeader(400)
+		}
 	default:
 		w.Header().Set("Allow", "GET, POST")
 		auth.WriteJSONError(w, http.StatusMethodNotAllowed, "Niedozwolona metoda")
@@ -115,7 +126,10 @@ func readHomeSnapshot(w http.ResponseWriter, r *http.Request) {
 		var snapshot homeSnapshot
 		if err == nil && json.Unmarshal(raw, &encoded) == nil &&
 			json.Unmarshal([]byte(encoded), &snapshot) == nil &&
-			time.Since(snapshot.UpdatedAt) < 3*time.Minute {
+			fresh(snapshot) {
+			for i, t := range snapshot.Tiles {
+				snapshot.Tiles[i].Control = allowed(t.Entity) && t.State != "unavailable" && (strings.HasPrefix(t.Entity, "scene.") || t.State == "on" || t.State == "off")
+			}
 			result.Status, result.homeSnapshot = "online", snapshot
 		}
 	}
@@ -142,7 +156,11 @@ func writeHomeSnapshot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	seen := make(map[string]bool, len(snapshot.Tiles))
-	for _, tile := range snapshot.Tiles {
+	for i, tile := range snapshot.Tiles {
+		snapshot.Tiles[i].Control = false
+		if !strings.HasPrefix(tile.Entity, "scene.") || (tile.Match != "active" && tile.Match != "inactive") {
+			snapshot.Tiles[i].Match = ""
+		}
 		if !homeEntityID.MatchString(tile.Entity) || seen[tile.Entity] ||
 			len(tile.Label) == 0 || len(tile.Label) > 160 || len(tile.State) > 80 || len(tile.Unit) > 24 {
 			auth.WriteJSONError(w, http.StatusBadRequest, "Nieprawidłowe dane urządzenia")
@@ -163,4 +181,113 @@ func writeHomeSnapshot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// Control and the outbound HA poller have distinct credentials from snapshot push.
+const pendingHome = "glance:home:pending:v1"
+
+type homeAction struct {
+	Entity   string    `json:"entity"`
+	Action   string    `json:"action"`
+	Snapshot time.Time `json:"snapshot"`
+}
+
+func fresh(s homeSnapshot) bool {
+	age := time.Since(s.UpdatedAt)
+	return age >= 0 && age < 3*time.Minute
+}
+
+func allowed(id string) bool {
+	if os.Getenv("VERCEL_ENV") == "preview" {
+		return false
+	}
+	control, claim := os.Getenv("GLANCE_HOME_CONTROL_KEY"), os.Getenv("GLANCE_HOME_CLAIM_KEY")
+	push := os.Getenv("GLANCE_HA_PUSH_KEY")
+	if len(control) < 32 || len(claim) < 32 || len(push) < 32 || control == claim || control == push || claim == push || !auth.IsRequired() || auth.IsMisconfigured() || !homeEntityID.MatchString(id) || !(strings.HasPrefix(id, "light.") || strings.HasPrefix(id, "scene.")) {
+		return false
+	}
+	for _, item := range strings.Split(os.Getenv("GLANCE_HOME_ALLOWED"), ",") {
+		if id == strings.TrimSpace(item) {
+			return true
+		}
+	}
+	return false
+}
+
+func validAction(a homeAction) bool {
+	return allowed(a.Entity) && ((strings.HasPrefix(a.Entity, "light.") && (a.Action == "on" || a.Action == "off")) || (strings.HasPrefix(a.Entity, "scene.") && a.Action == "run"))
+}
+
+func homeBearer(r *http.Request, key string) bool {
+	secret := os.Getenv(key)
+	return len(secret) >= 32 && subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+secret)) == 1
+}
+
+func controlHome(w http.ResponseWriter, r *http.Request) {
+	if !auth.RequireAuth(w, r) {
+		return
+	}
+	if !homeBearer(r, "GLANCE_HOME_CONTROL_KEY") || r.Header.Get("Origin") != "https://"+r.Host || r.Header.Get("Content-Type") != "application/json" {
+		w.WriteHeader(403)
+		return
+	}
+	var a homeAction
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
+	d.DisallowUnknownFields()
+	if d.Decode(&a) != nil || d.Decode(new(any)) != io.EOF || !validAction(a) {
+		w.WriteHeader(400)
+		return
+	}
+	raw, err := homeStore(r, "GET", homeSnapshotKey)
+	var encoded string
+	var snap homeSnapshot
+	if err != nil || json.Unmarshal(raw, &encoded) != nil || json.Unmarshal([]byte(encoded), &snap) != nil || !fresh(snap) || !snap.UpdatedAt.Equal(a.Snapshot) {
+		w.WriteHeader(409)
+		return
+	}
+	for _, t := range snap.Tiles {
+		if t.Entity != a.Entity || t.State == "unavailable" || !(a.Action == "run" || a.Action == "on" && t.State == "off" || a.Action == "off" && t.State == "on") {
+			continue
+		}
+		// At most one intent per entity per snapshot, even after the consumer claims it.
+		key := "glance:home:used:" + a.Entity + ":" + snap.UpdatedAt.UTC().Format(time.RFC3339Nano)
+		reply, err := homeStore(r, "SET", key, "1", "NX", "EX", 200)
+		if err != nil || string(reply) != `"OK"` {
+			w.WriteHeader(409)
+			return
+		}
+		body, _ := json.Marshal(a)
+		reply, err = homeStore(r, "SET", pendingHome, string(body), "NX", "EX", 15)
+		if err != nil || string(reply) != `"OK"` {
+			w.WriteHeader(503)
+			return
+		}
+		w.WriteHeader(202)
+		return
+	}
+	w.WriteHeader(409)
+}
+
+func claimHome(w http.ResponseWriter, r *http.Request) {
+	if os.Getenv("VERCEL_ENV") == "preview" {
+		w.WriteHeader(403)
+		return
+	}
+	if !homeBearer(r, "GLANCE_HOME_CLAIM_KEY") {
+		w.WriteHeader(403)
+		return
+	}
+	raw, err := homeStore(r, "GETDEL", pendingHome)
+	if err != nil {
+		w.WriteHeader(503)
+		return
+	}
+	var encoded string
+	var a homeAction
+	w.Header().Set("Content-Type", "application/json")
+	if json.Unmarshal(raw, &encoded) != nil || json.Unmarshal([]byte(encoded), &a) != nil || !validAction(a) || !fresh(homeSnapshot{UpdatedAt: a.Snapshot}) {
+		io.WriteString(w, "{}")
+		return
+	}
+	json.NewEncoder(w).Encode(a)
 }

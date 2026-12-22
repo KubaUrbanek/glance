@@ -10,8 +10,30 @@ rest_command:
     payload: >-
       {% set ns = namespace(tiles=[]) %}
       {% for entity in entities %}
+        {% set check = namespace(missing=false, mismatch=false) %}
+        {% set targets = entity.get("targets", {}) %}
+        {% set members = state_attr(entity.id, "entity_id") %}
+        {% if not targets or not members or members | sort != targets | list | sort or states(entity.id) == "unavailable" %}
+          {% set check.missing = true %}
+        {% else %}
+          {% for member, expected in targets.items() %}
+            {% if not member.startswith("light.") or not has_value(member) or expected.get("state") not in ["on", "off"] %}
+              {% set check.missing = true %}
+            {% else %}
+              {% for field, goal in expected.items() %}
+                {% set actual = states(member) if field == "state" else state_attr(member, field) %}
+                {% if actual is none or actual in ["unavailable", "unknown"] %}
+                  {% set check.missing = true %}
+                {% elif actual != goal %}
+                  {% set check.mismatch = true %}
+                {% endif %}
+              {% endfor %}
+            {% endif %}
+          {% endfor %}
+        {% endif %}
         {% set ns.tiles = ns.tiles + [{
           "entity": entity.id,
+          "match": "unknown" if check.missing else ("inactive" if check.mismatch else "active"),
           "label": entity.label,
           "state": states(entity.id),
           "unit": state_attr(entity.id, "unit_of_measurement") | default("", true)
@@ -31,8 +53,5 @@ automation:
     actions:
       - action: rest_command.glance_push
         data:
-          entities:
-            # Replace the examples with the IDs shown in Developer Tools → States.
-            - {id: sensor.temperatura_salon, label: Temperatura w salonie}
-            - {id: sensor.wilgotnosc_salon, label: Wilgotność w salonie}
-            - {id: light.salon, label: Światło w salonie}
+          # Preserve the existing private list. Only include targets for fully audited scenes.
+          entities: []

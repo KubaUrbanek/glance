@@ -12,15 +12,11 @@ Token Home Assistanta jest zbędny. HA sam łączy się z Glance po HTTPS. Nie d
 
 ## Album QNAP
 
-1. Uruchom [galerię](qnap-gallery/) jako osobny kontener. Wskaż główny katalog zdjęć jako wolumen tylko do odczytu. Galeria odczyta również jego podfoldery.
-2. Przykład na hoście z Dockerem. Zastąp ścieżkę przykładową i nadaj użytkownikowi kontenera prawo odczytu wyłącznie albumu.
-   ```sh
-   docker build -t glance-qnap-gallery integrations/qnap-gallery
-   docker run -d --name glance-qnap-gallery --restart unless-stopped \
-     -p 127.0.0.1:8765:8765 -v /share/Multimedia/Album:/photos:ro glance-qnap-gallery
-   ```
-3. Udostępnij usługę pod prywatnym HTTPS w tailnecie przez Tailscale Serve, np. `tailscale serve --bg --set-path=/glance-photos http://127.0.0.1:8765`. Sprawdź najpierw `tailscale serve status`, aby wybrać wolną ścieżkę. Urządzenie wyświetlające musi mieć dostęp do tej prywatnej sieci.
-4. W Vercel ustaw `GLANCE_PHOTOS_SOURCE=qnap` oraz `GLANCE_QNAP_GALLERY_URL=https://<prywatny-host>/glance-photos/manifest.json` i ponów wdrożenie. Zdjęcia płyną bezpośrednio z NAS-a do iPada. Ramka obsługuje JPEG, PNG, GIF i WebP oraz odtwarza losową kolejkę pojedynczych zdjęć.
+Glance może czytać prywatne źródło bezpośrednio z iPada. Potrzebny jest zaufany adres HTTPS manifestu dostępny wyłącznie w prywatnej sieci, z dostępem tylko do odczytu. Serwer źródłowy musi dopuścić origin `https://glance-psi-seven.vercel.app` przez CORS dla manifestu i obrazów. Dostęp opiera się na prywatnej sieci (np. dostępie iPada do właściwego tailnetu). Nie używaj adresu panelu QTS ani danych logowania w URL.
+
+Ustaw w Vercel `GLANCE_PHOTOS_SOURCE=qnap` oraz `GLANCE_QNAP_GALLERY_URL` z adresem manifestu. Manifest jest tablicą rekordów `{"id":"…","width":1200,"height":800}`, w tym z podfolderów, a każde zdjęcie jest dostępne w `image/<id>` obok manifestu. Opcjonalnie dodaj `GLANCE_QNAP_COVER_URL` z adresem jednego zdjęcia pod tym samym hostem. Widoczna karta pobierze tylko tę okładkę przed otwarciem panelu Zdjęcia. Podczas przejścia ze Zdjęć na inny panel widoczna karta przygotuje jedno następne zdjęcie. Bieżące i do pięciu wcześniejszych zdjęć oraz jedno przygotowane zdjęcie pozostają wyłącznie w pamięci karty. Ukrycie karty wstrzymuje pobieranie.
+
+Jeżeli NAS oferuje zdjęcia jedynie przez SMB albo File Station, lokalny wariant to serwowanie Glance i katalogu zdjęć z tego samego prywatnego źródła HTTPS z odczytem zamontowanego udziału. Takie połączenie wymaga osobnego, działającego prywatnego serwera WWW. Zdjęcia nie muszą trafiać do Vercel.
 
 ## Kalendarze Google
 

@@ -84,6 +84,7 @@ type PhotoItem struct {
 type PhotosResponse struct {
 	FetchedAt  string      `json:"fetchedAt"`
 	GalleryURL string      `json:"galleryUrl,omitempty"`
+	CoverURL   string      `json:"coverUrl,omitempty"`
 	Configured bool        `json:"configured"`
 	AlbumCount int         `json:"albumCount"`
 	PhotoCount int         `json:"photoCount"`
@@ -93,6 +94,16 @@ type PhotosResponse struct {
 
 type PhotoLocationsResponse struct {
 	Locations map[string]string `json:"locations"`
+}
+
+func qnapPhotoURL(value string) string {
+	raw := strings.TrimSpace(value)
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
+		u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
+		return ""
+	}
+	return raw
 }
 
 // PhotosHandler serves GET /api/photos on Vercel (and locally via cmd/devserver).
@@ -106,21 +117,34 @@ func PhotosHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if os.Getenv("GLANCE_PHOTOS_SOURCE") == "qnap" {
-		raw := strings.TrimSpace(os.Getenv("GLANCE_QNAP_GALLERY_URL"))
-		gallery, err := url.Parse(raw)
-		if err != nil || gallery.Scheme != "https" || gallery.Hostname() == "" || gallery.User != nil {
-			raw = ""
+		gallery := qnapPhotoURL(os.Getenv("GLANCE_QNAP_GALLERY_URL"))
+		cover := ""
+		if r.URL.Query().Get("cover") == "1" {
+			galleryURL, _ := url.Parse(gallery)
+			candidate := qnapPhotoURL(os.Getenv("GLANCE_QNAP_COVER_URL"))
+			coverURL, _ := url.Parse(candidate)
+			if gallery != "" && candidate != "" && galleryURL.Host == coverURL.Host {
+				cover = candidate
+			}
+			gallery = ""
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Cache-Control", "private, no-store")
 		if r.Method == http.MethodGet {
 			_ = json.NewEncoder(w).Encode(PhotosResponse{
 				FetchedAt:  time.Now().UTC().Format(time.RFC3339),
-				Configured: raw != "",
-				GalleryURL: raw,
+				Configured: gallery != "" || cover != "",
+				GalleryURL: gallery,
+				CoverURL:   cover,
 				Photos:     []PhotoItem{},
 			})
 		}
+		return
+	}
+
+	if r.URL.Query().Get("cover") == "1" {
+		w.Header().Set("Cache-Control", "private, no-store")
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 

@@ -1389,7 +1389,6 @@ function DashboardShell(props: DashboardShellProps) {
         <section class="carousel-slide" aria-hidden={activeSlide !== PHOTOS_SLIDE}>
           <PhotosDashboard
             isActive={activeSlide === PHOTOS_SLIDE && !ambientVisible}
-            preload={preloadReady && !ambientVisible}
             slideIntervalSeconds={photoSlideIntervalSec}
             holidayThemes={
               data && data.config && data.config.photos

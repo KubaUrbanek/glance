@@ -288,6 +288,7 @@ export interface PhotoItem {
 
 export interface PhotosResponse {
   galleryUrl?: string;
+  coverUrl?: string;
   fetchedAt: string;
   configured: boolean;
   albumCount: number;

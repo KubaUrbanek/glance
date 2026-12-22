@@ -1,53 +1,54 @@
-interface Entry {
-  promise: Promise<string>;
-  objectURL?: string;
-  timer?: number;
+const history = new Map<string, string>();
+// The visible QNAP frame has one image. Retain up to five earlier images.
+const maxShown = 6;
+let prefill: { source: string; url: string } | undefined;
+
+export function findCachedPhoto(source: string): string | undefined {
+  return history.get(source) || (prefill?.source === source ? prefill.url : undefined);
 }
 
-const entries = new Map<string, Entry>();
-const maxEntries = 24;
-const lifetime = 10 * 60 * 1000;
-
-function discard(url: string, entry: Entry) {
-  if (entries.get(url) !== entry) return;
-  entries.delete(url);
-  if (entry.timer !== undefined) window.clearTimeout(entry.timer);
-  if (entry.objectURL) URL.revokeObjectURL(entry.objectURL);
+function remember(source: string, url: string) {
+  history.delete(source);
+  history.set(source, url);
+  while (history.size > maxShown) {
+    const oldest = history.entries().next().value;
+    if (oldest) {
+      history.delete(oldest[0]);
+      URL.revokeObjectURL(oldest[1]);
+    }
+  }
 }
 
-export function cachedPhotoURL(url: string): Promise<string> {
-  const cached = entries.get(url);
-  if (cached) {
-    entries.delete(url);
-    entries.set(url, cached);
-    return cached.promise;
+export async function loadPhoto(source: string, signal: AbortSignal, prepare = false): Promise<string> {
+  const existing = findCachedPhoto(source);
+  if (existing) {
+    if (!prepare) {
+      if (prefill?.source === source) prefill = undefined;
+      remember(source, existing);
+    }
+    return existing;
   }
 
-  const entry: Entry = {
-    promise: fetch(url, { credentials: 'omit', cache: 'default' })
-      .then(function (response) {
-        if (!response.ok) throw new Error('Zdjęcie jest niedostępne.');
-        return response.blob();
-      })
-      .then(function (blob) {
-        if (entries.get(url) !== entry) return url;
-        entry.objectURL = URL.createObjectURL(blob);
-        entry.timer = window.setTimeout(function () { discard(url, entry); }, lifetime);
-        return entry.objectURL;
-      })
-      .catch(function () {
-        discard(url, entry);
-        return url;
-      }),
-  };
-  entries.set(url, entry);
-  while (entries.size > maxEntries) {
-    const oldest = entries.entries().next().value;
-    if (oldest) discard(oldest[0], oldest[1]);
+  const response = await fetch(source, { credentials: 'omit', cache: 'no-store', signal });
+  if (!response.ok) throw new Error('Zdjęcie jest niedostępne.');
+  const blob = await response.blob();
+  if (signal.aborted || document.hidden) throw new DOMException('Przerwano pobieranie', 'AbortError');
+  const current = findCachedPhoto(source);
+  if (current) return current;
+
+  const url = URL.createObjectURL(blob);
+  if (prepare) {
+    if (prefill) URL.revokeObjectURL(prefill.url);
+    prefill = { source, url };
+  } else {
+    remember(source, url);
   }
-  return entry.promise;
+  return url;
 }
 
 export function clearPhotoCache() {
-  entries.forEach(function (entry, url) { discard(url, entry); });
+  history.forEach(function (url) { URL.revokeObjectURL(url); });
+  history.clear();
+  if (prefill) URL.revokeObjectURL(prefill.url);
+  prefill = undefined;
 }

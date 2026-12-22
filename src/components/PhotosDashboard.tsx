@@ -8,7 +8,7 @@ import type {
   TempUnit,
   TimeFormat,
 } from '../types';
-import { cachedPhotoURL, clearPhotoCache } from '../utils/photoCache';
+import { clearPhotoCache, findCachedPhoto, loadPhoto } from '../utils/photoCache';
 import { buildCollageDeck } from '../utils/collage';
 import type { CollageFrame } from '../utils/collage';
 import { getDemoPhotosResponse, isPhotosDemoMode } from '../data/demoPhotos';
@@ -19,12 +19,10 @@ import { HolidayFrame } from './HolidayFrame';
 import { WeatherIcon } from './WeatherIcon';
 
 var DEFAULT_PHOTO_INTERVAL_SEC = 15;
-var PHOTO_REFRESH_MS = 30 * 60 * 1000;
 var CROSSFADE_MS = 950;
 
 interface PhotosDashboardProps {
   isActive: boolean;
-  preload?: boolean;
   slideIntervalSeconds?: number;
   holidayThemes?: { [id: string]: HolidayThemeConfig };
   nowMs: number;
@@ -36,42 +34,45 @@ interface PhotosDashboardProps {
   onUnauthorized?: () => void;
 }
 
-function preloadFrameImages(frame: CollageFrame | null): void {
-  if (!frame) return;
-  var isSingle = frame.layout === 'single' || frame.layout === 'single-portrait';
-  for (var i = 0; i < frame.items.length; i++) {
-    if (frame.items[i].id.indexOf('qnap-') === 0) {
-      void cachedPhotoURL(frame.items[i].fullUrl);
-      continue;
-    }
-    var img = new Image();
-    try {
-      img.referrerPolicy = 'no-referrer';
-    } catch (_err) {
-      // Safari 12 fallback
-    }
-    img.src = isSingle ? frame.items[i].fullUrl : frame.items[i].tileUrl;
-  }
-}
-
-function PhotoFrameView(props: { frame: CollageFrame; locations: { [id: string]: string } }) {
+function PhotoFrameView(props: {
+  frame: CollageFrame;
+  locations: { [id: string]: string };
+  active: boolean;
+  outgoing?: boolean;
+  pending?: boolean;
+}) {
   var item = props.frame.items[0];
   var isQnap = item && item.id.indexOf('qnap-') === 0;
+  var source = isQnap ? item.fullUrl : '';
   var [image, setImage] = useState<{ source: string; url: string } | null>(null);
-  useEffect(function () {
-    if (!isQnap) return;
-    var active = true;
-    cachedPhotoURL(item.fullUrl).then(function (url) {
-      if (active) setImage({ source: item.fullUrl, url: url });
-    });
-    return function () { active = false; };
-  }, [isQnap, item && item.fullUrl]);
+  var [failed, setFailed] = useState(false);
 
-  if (!isQnap) return renderCollageFrame(props.frame, props.locations);
-  if (!image || image.source !== item.fullUrl) return null;
+  useEffect(function () {
+    if (!source || !props.active || props.outgoing || props.pending || document.hidden) return;
+    var request = new AbortController();
+    function stopIfHidden() {
+      if (document.hidden) request.abort();
+    }
+    document.addEventListener('visibilitychange', stopIfHidden);
+    setFailed(false);
+    loadPhoto(source, request.signal).then(function (url) {
+      if (!request.signal.aborted) setImage({ source: source, url: url });
+    }).catch(function () {
+      if (!request.signal.aborted) setFailed(true);
+    });
+    return function () {
+      request.abort();
+      document.removeEventListener('visibilitychange', stopIfHidden);
+    };
+  }, [source, props.active, props.outgoing, props.pending]);
+
+  if (!props.active) return null;
+  if (!isQnap) return props.outgoing ? null : renderCollageFrame(props.frame, props.locations);
+  var url = findCachedPhoto(source) || (image && image.source === source ? image.url : '');
+  if (!url) return failed ? <p class="photos-frame-status" role="status">Zdjęcie jest niedostępne.</p> : null;
   return renderCollageFrame({
     ...props.frame,
-    items: [{ ...item, fullUrl: image.url, tileUrl: image.url }],
+    items: [{ ...item, fullUrl: url, tileUrl: url }],
   }, props.locations);
 }
 
@@ -373,6 +374,12 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
   var _timerResetState = useState<number>(0);
   var timerResetTick = _timerResetState[0];
   var [interacting, setInteracting] = useState(false);
+  var [coverFrame, setCoverFrame] = useState<CollageFrame | null>(null);
+  var prefillStarted = useRef(false);
+  var wasInGallery = useRef(props.isActive);
+  var [nextCover, setNextCover] = useState<string | null>(null);
+  var [pageVisible, setPageVisible] = useState(!document.hidden);
+  var active = props.isActive && pageVisible;
   var setTimerResetTick = _timerResetState[1];
 
   var _locState = useState<{ [id: string]: string }>({});
@@ -383,11 +390,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
   var deckRef = useRef<CollageFrame[]>([]);
   var frameIdxRef = useRef<number>(0);
   var deckRoundRef = useRef<number>(1);
-  var hasPreloadedRef = useRef<boolean>(false);
-  var hasActivatedOnceRef = useRef<boolean>(props.isActive);
-  var wasActiveRef = useRef<boolean>(props.isActive);
   var lastFetchMsRef = useRef<number>(0);
-  var pollTimerRef = useRef<number | null>(null);
   var fadeTimerRef = useRef<number | null>(null);
   var touchStartRef = useRef<{ x: number; y: number } | null>(null);
   var mouseStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -399,7 +402,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
   deckRef.current = deck;
   frameIdxRef.current = frameIdx;
 
-  function fetchLocationsForFrames(frames: Array<CollageFrame | null>) {
+  function fetchLocationsForFrames(frames: Array<CollageFrame | null>, signal: AbortSignal) {
     if (isPhotosDemoMode()) return;
     var pendingIds: string[] = [];
     for (var f = 0; f < frames.length; f++) {
@@ -421,6 +424,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
     fetch('/api/photos?locate=' + encodeURIComponent(pendingIds.join(',')), {
       cache: 'no-cache',
       credentials: 'same-origin',
+      signal: signal,
     })
       .then(function (r) {
         if (r.status === 401) {
@@ -471,17 +475,19 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
     if (deckRef.current.length === 0 || prevIds !== nextIds) {
       deckRoundRef.current += 1;
       var nextDeck = buildCollageDeck(photos, deckRoundRef.current, photos[0]?.id.indexOf('qnap-') === 0);
+      if (coverFrame && nextDeck.length > 0 && deckRef.current.length === 0) {
+        var prefilled = coverFrame.items[0].fullUrl;
+        nextDeck = [coverFrame].concat(nextDeck.filter(function (frame) {
+          return !frame.items.some(function (item) { return item.fullUrl === prefilled; });
+        }));
+      }
       setDeck(nextDeck);
       setFrameIdx(0);
       setPrevFrame(null);
-      if (nextDeck.length > 0) {
-        preloadFrameImages(nextDeck[0]);
-        fetchLocationsForFrames([nextDeck[0]]);
-      }
     }
   }
 
-  function fetchPhotos(showLoading: boolean) {
+  function fetchPhotos(showLoading: boolean, signal: AbortSignal) {
     // Demo mode (?demo=photos): bundled stock photos instead of /api/photos
     if (isPhotosDemoMode()) {
       var demo = getDemoPhotosResponse();
@@ -495,7 +501,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
     if (showLoading) {
       setIsLoading(true);
     }
-    return fetch('/api/photos', { cache: 'no-cache', credentials: 'same-origin' })
+    return fetch('/api/photos', { cache: 'no-store', credentials: 'same-origin', signal: signal })
       .then(function (r) {
         if (r.status === 401) {
           if (props.onUnauthorized) props.onUnauthorized();
@@ -507,9 +513,9 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
         return r.json();
       })
       .then(function (json: PhotosResponse | null) {
-        if (!json || !json.galleryUrl) return json;
+        if (signal.aborted || document.hidden || !json || !json.galleryUrl) return json;
         var galleryURL = json.galleryUrl;
-        return fetch(galleryURL, { credentials: 'omit', cache: 'default' })
+        return fetch(galleryURL, { credentials: 'omit', cache: 'no-store', signal: signal })
           .then(function (response) {
             if (!response.ok) throw new Error('Album QNAP jest niedostępny.');
             return response.json();
@@ -529,7 +535,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
           });
       })
       .then(function (json: PhotosResponse | null) {
-        if (unmountedRef.current || !json) return json;
+        if (signal.aborted || unmountedRef.current || !json) return json;
         setResp(json);
         setLoadError(null);
         setIsLoading(false);
@@ -538,7 +544,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
         return json;
       })
       .catch(function (err) {
-        if (unmountedRef.current) return null;
+        if (signal.aborted || unmountedRef.current) return null;
         setLoadError(err && err.message ? String(err.message) : 'Błąd sieci');
         setIsLoading(false);
         return null;
@@ -547,7 +553,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
 
   function stepFrame(delta: number, manual: boolean, instant?: boolean) {
     var curDeck = deckRef.current;
-    if (curDeck.length === 0) return;
+    if (curDeck.length < 2) return null;
 
     var curIdx = frameIdxRef.current;
     var curFrame = curDeck[curIdx] || null;
@@ -588,16 +594,12 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
               return n + 1;
             });
           }
-          return;
+          return freshDeck[0];
         }
       }
       nextIdx = 0;
     } else if (nextIdx < 0) {
       nextIdx = curDeck.length - 1;
-    }
-
-    if (curDeck.length === 1) {
-      return;
     }
 
     if (instant) {
@@ -617,6 +619,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
         return n + 1;
       });
     }
+    return curDeck[nextIdx];
   }
 
   function schedulePrevClear() {
@@ -629,71 +632,83 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
     }, CROSSFADE_MS + 60);
   }
 
-  // Quietly preload album metadata once after boot while inactive
-  useEffect(
-    function () {
-      if (!props.preload || props.isActive || hasPreloadedRef.current) {
-        return;
-      }
-      hasPreloadedRef.current = true;
-      fetchPhotos(false);
-    },
-    [props.preload, props.isActive]
-  );
+  useEffect(function () {
+    function syncVisibility() { setPageVisible(!document.hidden); }
+    document.addEventListener('visibilitychange', syncVisibility);
+    return function () { document.removeEventListener('visibilitychange', syncVisibility); };
+  }, []);
 
-  // Advance to a fresh preloaded photo/collage whenever rotating back onto the Photos slide
-  useEffect(
-    function () {
-      var prevActive = wasActiveRef.current;
-      wasActiveRef.current = props.isActive;
-      if (props.isActive) {
-        if (!prevActive && hasActivatedOnceRef.current && deckRef.current.length > 1) {
-          stepFrame(1, false, true);
-        }
-        hasActivatedOnceRef.current = true;
-      }
-    },
-    [props.isActive]
-  );
+  useEffect(function () {
+    if (active || !pageVisible || document.hidden || prefillStarted.current ||
+        photosRef.current.length > 0 || isPhotosDemoMode()) return;
+    prefillStarted.current = true;
+    var request = new AbortController();
+    function stopIfHidden() { if (document.hidden) request.abort(); }
+    document.addEventListener('visibilitychange', stopIfHidden);
+    fetch('/api/photos?cover=1', { cache: 'no-store', credentials: 'same-origin', signal: request.signal })
+      .then(function (response) {
+        return response.status === 200 ? response.json() as Promise<PhotosResponse> : null;
+      })
+      .then(function (result) {
+        if (!result || !result.coverUrl || request.signal.aborted || document.hidden) return;
+        var source = result.coverUrl;
+        return loadPhoto(source, request.signal, true).then(function () {
+          if (request.signal.aborted) return;
+          setCoverFrame({
+            key: 'qnap-cover',
+            layout: 'single-portrait',
+            items: [{ id: 'qnap-cover', fullUrl: source, tileUrl: source, width: 0, height: 0, aspect: 1 }],
+          });
+        });
+      })
+      .catch(function () {});
+    return function () {
+      request.abort();
+      document.removeEventListener('visibilitychange', stopIfHidden);
+    };
+  }, [active, pageVisible]);
 
-  // Fetch when Photos slide activates (if stale) + refresh album list every 30 min
-  useEffect(
-    function () {
-      if (!props.isActive) {
-        if (pollTimerRef.current !== null) {
-          window.clearTimeout(pollTimerRef.current);
-          pollTimerRef.current = null;
-        }
-        return;
-      }
+  useEffect(function () {
+    var justLeft = wasInGallery.current && !props.isActive;
+    wasInGallery.current = props.isActive;
+    if (!justLeft) return;
+    var next = stepFrame(1, false, true);
+    var item = next && next.items[0];
+    setNextCover(item && item.id.indexOf('qnap-') === 0 ? item.fullUrl : null);
+  }, [props.isActive]);
 
-      var cancelled = false;
-      function schedulePoll() {
-        if (cancelled) return;
-        if (pollTimerRef.current !== null) {
-          window.clearTimeout(pollTimerRef.current);
-        }
-        pollTimerRef.current = window.setTimeout(function () {
-          fetchPhotos(false).then(schedulePoll);
-        }, PHOTO_REFRESH_MS);
-      }
+  var selectedImage = (deck[frameIdx] || coverFrame)?.items[0]?.fullUrl;
+  useEffect(function () {
+    if (!nextCover) return;
+    if (selectedImage !== nextCover) {
+      setNextCover(null);
+      return;
+    }
+    if (!pageVisible || document.hidden) return;
+    var request = new AbortController();
+    function stopIfHidden() { if (document.hidden) request.abort(); }
+    document.addEventListener('visibilitychange', stopIfHidden);
+    loadPhoto(nextCover, request.signal, true).catch(function () {}).then(function () {
+      if (!request.signal.aborted) setNextCover(null);
+    });
+    return function () {
+      request.abort();
+      document.removeEventListener('visibilitychange', stopIfHidden);
+    };
+  }, [nextCover, selectedImage, pageVisible]);
 
-      if (lastFetchMsRef.current > 0 && Date.now() - lastFetchMsRef.current < 5 * 60 * 1000) {
-        schedulePoll();
-      } else {
-        fetchPhotos(photosRef.current.length === 0).then(schedulePoll);
-      }
-
-      return function () {
-        cancelled = true;
-        if (pollTimerRef.current !== null) {
-          window.clearTimeout(pollTimerRef.current);
-          pollTimerRef.current = null;
-        }
-      };
-    },
-    [props.isActive]
-  );
+  useEffect(function () {
+    if (!active || document.hidden) return;
+    if (lastFetchMsRef.current > 0 && Date.now() - lastFetchMsRef.current < 5 * 60 * 1000) return;
+    var request = new AbortController();
+    function stopIfHidden() { if (document.hidden) request.abort(); }
+    document.addEventListener('visibilitychange', stopIfHidden);
+    void fetchPhotos(photosRef.current.length === 0, request.signal);
+    return function () {
+      request.abort();
+      document.removeEventListener('visibilitychange', stopIfHidden);
+    };
+  }, [active]);
 
   var photoIntervalMs =
     typeof props.slideIntervalSeconds === 'number' && props.slideIntervalSeconds >= 3
@@ -703,35 +718,26 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
   // Shuffle & advance to the next collage on the configured interval while Photos slide is active
   useEffect(
     function () {
-      if (!props.isActive || interacting || deck.length <= 1) {
+      if (!active || interacting || deck.length <= 1) {
         return;
       }
-      // Preload upcoming collage immediately
-      if (frameIdx + 1 < deck.length) preloadFrameImages(deck[frameIdx + 1]);
-
       var timerId = window.setTimeout(function () {
-        stepFrame(1, false);
+        if (!document.hidden) stepFrame(1, false);
       }, photoIntervalMs);
 
       return function () {
         window.clearTimeout(timerId);
       };
     },
-    [props.isActive, interacting, deck, frameIdx, timerResetTick, photoIntervalMs]
+    [active, interacting, deck, frameIdx, timerResetTick, photoIntervalMs]
   );
 
-  // Fetch EXIF locations lazily for the current & upcoming collage frames
-  useEffect(
-    function () {
-      if (!props.isActive || deck.length === 0) {
-        return;
-      }
-      var cur = deck[frameIdx] || deck[0] || null;
-      var upcoming = deck.length > 1 ? deck[(frameIdx + 1) % deck.length] : null;
-      fetchLocationsForFrames([cur, upcoming]);
-    },
-    [props.isActive, deck, frameIdx]
-  );
+  useEffect(function () {
+    if (!active || deck.length === 0) return;
+    var request = new AbortController();
+    fetchLocationsForFrames([deck[frameIdx] || null], request.signal);
+    return function () { request.abort(); };
+  }, [active, deck, frameIdx]);
 
   // Clean up crossfade timer on unmount
   useEffect(function () {
@@ -824,7 +830,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
     }
   }
 
-  var currentFrame = deck.length > 0 ? deck[frameIdx] || deck[0] : null;
+  var currentFrame = deck.length > 0 ? deck[frameIdx] || deck[0] : coverFrame;
   var isConfigured = resp ? resp.configured : true;
   // Re-evaluated on every frame advance, so the theme rolls over at local midnight
   var holidayTheme = currentFrame
@@ -876,7 +882,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
               class="photos-frame photos-frame-out"
               aria-hidden="true"
             >
-              <PhotoFrameView frame={prevFrame} locations={locationsById} />
+              <PhotoFrameView frame={prevFrame} locations={locationsById} active={active} outgoing />
             </div>
           ) : null}
           <div
@@ -887,7 +893,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
                 : 'photos-frame'
             }
           >
-            <PhotoFrameView frame={currentFrame} locations={locationsById} />
+            <PhotoFrameView frame={currentFrame} locations={locationsById} active={active} pending={nextCover !== null} />
           </div>
           {holidayTheme ? <HolidayFrame theme={holidayTheme} /> : null}
           <div class={ambientHudClass} aria-label="Bieżący czas i pogoda">

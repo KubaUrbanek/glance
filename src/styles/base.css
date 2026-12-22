@@ -32,7 +32,7 @@
 
 /* Adaptive surface contrast across Night / Twilight / Day skies */
 .theme-night {
-  --text-muted: rgba(210, 226, 252, 0.72);
+  --text-muted: rgba(210, 226, 252, 0.86);
 }
 
 .theme-twilight {

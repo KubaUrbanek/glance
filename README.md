@@ -143,7 +143,7 @@ Edit [`config/dashboard.config.json`](./config/dashboard.config.json) to set you
   "units": "F",
   "timeFormat": "12h",
   "idleResetSeconds": 60,
-  "nightMode": { "enabled": true, "startHour": 23, "endHour": 7, "dimOpacity": 0.55 },
+  "nightMode": { "enabled": true, "startHour": 23, "endHour": 7, "dimOpacity": 0 },
   "ambient": { "enabled": true, "resumeAfterSeconds": 60 },
   "photos": {
     "slideIntervalSeconds": 15,

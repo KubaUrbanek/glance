@@ -1,22 +1,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type {
-  CityWeather,
-  HolidayThemeConfig,
   PhotoItem,
   PhotoLocationsResponse,
   PhotosResponse,
-  TempUnit,
-  TimeFormat,
 } from '../types';
 import { clearPhotoCache, findCachedPhoto, loadPhoto } from '../utils/photoCache';
 import { buildCollageDeck } from '../utils/collage';
 import type { CollageFrame } from '../utils/collage';
 import { getDemoPhotosResponse, isPhotosDemoMode } from '../data/demoPhotos';
-import { getActiveHolidayTheme } from '../utils/holidays';
-import { getCityClock } from '../utils/time';
-import { describeWMO, formatTemp } from '../utils/weather';
-import { HolidayFrame } from './HolidayFrame';
-import { WeatherIcon } from './WeatherIcon';
+import type { CityClockInfo } from '../utils/time';
 
 var DEFAULT_PHOTO_INTERVAL_SEC = 15;
 var CROSSFADE_MS = 950;
@@ -24,11 +16,9 @@ var CROSSFADE_MS = 950;
 interface PhotosDashboardProps {
   isActive: boolean;
   slideIntervalSeconds?: number;
-  holidayThemes?: { [id: string]: HolidayThemeConfig };
-  nowMs: number;
-  units: TempUnit;
-  timeFormat: TimeFormat;
-  homeWeather?: CityWeather;
+  clock: CityClockInfo;
+  paused: boolean;
+  onTogglePause: () => void;
   isRefreshing: boolean;
   onRefresh: () => void;
   onUnauthorized?: () => void;
@@ -380,6 +370,8 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
   var [nextCover, setNextCover] = useState<string | null>(null);
   var [pageVisible, setPageVisible] = useState(!document.hidden);
   var active = props.isActive && pageVisible;
+  // Keep the selected frame live for manual navigation while background work is stopped.
+  const playing = active && !props.paused;
   var setTimerResetTick = _timerResetState[1];
 
   var _locState = useState<{ [id: string]: string }>({});
@@ -640,7 +632,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
   }, []);
 
   useEffect(function () {
-    if (active || !pageVisible || document.hidden || prefillStarted.current ||
+    if (props.paused || active || !pageVisible || document.hidden || prefillStarted.current ||
         photosRef.current.length > 0 || isPhotosDemoMode()) return;
     prefillStarted.current = true;
     var request = new AbortController();
@@ -667,20 +659,20 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
       request.abort();
       document.removeEventListener('visibilitychange', stopIfHidden);
     };
-  }, [active, pageVisible]);
+  }, [active, pageVisible, props.paused]);
 
   useEffect(function () {
     var justLeft = wasInGallery.current && !props.isActive;
     wasInGallery.current = props.isActive;
-    if (!justLeft) return;
+    if (!justLeft || props.paused) return;
     var next = stepFrame(1, false, true);
     var item = next && next.items[0];
     setNextCover(item && item.id.indexOf('qnap-') === 0 ? item.fullUrl : null);
-  }, [props.isActive]);
+  }, [props.isActive, props.paused]);
 
   var selectedImage = (deck[frameIdx] || coverFrame)?.items[0]?.fullUrl;
   useEffect(function () {
-    if (!nextCover) return;
+    if (!nextCover || props.paused) return;
     if (selectedImage !== nextCover) {
       setNextCover(null);
       return;
@@ -696,10 +688,10 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
       request.abort();
       document.removeEventListener('visibilitychange', stopIfHidden);
     };
-  }, [nextCover, selectedImage, pageVisible]);
+  }, [nextCover, selectedImage, pageVisible, props.paused]);
 
   useEffect(function () {
-    if (!active || document.hidden) return;
+    if (!playing || document.hidden) return;
     if (lastFetchMsRef.current > 0 && Date.now() - lastFetchMsRef.current < 5 * 60 * 1000) return;
     var request = new AbortController();
     function stopIfHidden() { if (document.hidden) request.abort(); }
@@ -709,7 +701,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
       request.abort();
       document.removeEventListener('visibilitychange', stopIfHidden);
     };
-  }, [active]);
+  }, [playing]);
 
   var photoIntervalMs =
     typeof props.slideIntervalSeconds === 'number' && props.slideIntervalSeconds >= 3
@@ -719,7 +711,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
   // Shuffle & advance to the next collage on the configured interval while Photos slide is active
   useEffect(
     function () {
-      if (!active || interacting || deck.length <= 1) {
+      if (!playing || interacting || deck.length <= 1) {
         return;
       }
       var timerId = window.setTimeout(function () {
@@ -730,15 +722,15 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
         window.clearTimeout(timerId);
       };
     },
-    [active, interacting, deck, frameIdx, timerResetTick, photoIntervalMs]
+    [playing, interacting, deck, frameIdx, timerResetTick, photoIntervalMs]
   );
 
   useEffect(function () {
-    if (!active || deck.length === 0) return;
+    if (!playing || document.hidden || deck.length === 0) return;
     var request = new AbortController();
     fetchLocationsForFrames([deck[frameIdx] || null], request.signal);
     return function () { request.abort(); };
-  }, [active, deck, frameIdx]);
+  }, [playing, deck, frameIdx]);
 
   // Clean up crossfade timer on unmount
   useEffect(function () {
@@ -833,10 +825,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
 
   var currentFrame = deck.length > 0 ? deck[frameIdx] || deck[0] : coverFrame;
   var isConfigured = resp ? resp.configured : true;
-  // Re-evaluated on every frame advance, so the theme rolls over at local midnight
-  var holidayTheme = currentFrame
-    ? getActiveHolidayTheme(Date.now(), props.holidayThemes)
-    : null;
+  const playbackLabel = props.paused ? 'Wznów pokaz' : 'Wstrzymaj pokaz';
 
   var isSingleFrame = Boolean(
     currentFrame &&
@@ -854,11 +843,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
         locationsById[bottomLeftItem.id] ||
         formatRelativePhotoDate(bottomLeftItem))
   );
-  var ambientClk = getCityClock(
-    props.nowMs,
-    props.homeWeather ? props.homeWeather.utcOffsetSeconds : undefined,
-    props.timeFormat
-  );
+  var ambientClk = props.clock;
   var ambientHudClass = 'photo-ambient-hud';
   if (isSingleFrame) ambientHudClass += ' photo-ambient-hud-single';
   if (hasBottomLeftMeta) ambientHudClass += ' photo-ambient-hud-above-meta';
@@ -896,28 +881,21 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
           >
             <PhotoFrameView frame={currentFrame} locations={locationsById} active={active} pending={nextCover !== null} />
           </div>
-          {holidayTheme ? <HolidayFrame theme={holidayTheme} /> : null}
-          <div class={ambientHudClass} aria-label="Bieżący czas i pogoda">
+          {active && deck.length > 1 && (
+            <button type="button" class="photo-playback" aria-label={playbackLabel}
+              title={playbackLabel} onClick={props.onTogglePause}>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d={props.paused ? 'M7 4v16l13-8z' : 'M5 4h5v16H5zM14 4h5v16h-5z'} />
+              </svg>
+            </button>
+          )}
+          <div class={ambientHudClass} aria-label="Bieżący czas">
             <span class="photo-ambient-time">
               {ambientClk.hoursDisplay}:{ambientClk.minutesDisplay}
               {ambientClk.ampm ? (
                 <span class="photo-ambient-ampm">{ambientClk.ampm}</span>
               ) : null}
             </span>
-            {props.homeWeather ? (
-              <span class="photo-ambient-weather">
-                <span class="photo-ambient-icon" aria-hidden="true">
-                  <WeatherIcon
-                    kind={describeWMO(props.homeWeather.weatherCode).kind}
-                    isDay={props.homeWeather.isDay}
-                    size={19}
-                  />
-                </span>
-                <span class="photo-ambient-temp">
-                  {formatTemp(props.homeWeather.tempC, props.units)}
-                </span>
-              </span>
-            ) : null}
           </div>
         </div>
       ) : (

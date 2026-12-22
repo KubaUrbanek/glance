@@ -520,12 +520,13 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
             if (!response.ok) throw new Error('Album QNAP jest niedostępny.');
             return response.json();
           })
-          .then(function (items: Array<{ id: string; width: number; height: number }>) {
+          .then(function (items: Array<{ id: string; width: number; height: number; cover?: boolean }>) {
             var photos = items.map(function (item): PhotoItem {
-              var imageURL = new URL('image/' + encodeURIComponent(item.id), galleryURL).href;
+              var imageURL = new URL(item.cover ? 'cover' : 'image/' + encodeURIComponent(item.id), galleryURL).href;
               return {
                 id: 'qnap-' + item.id, width: item.width, height: item.height,
-                aspect: item.width / item.height, fullUrl: imageURL, tileUrl: imageURL,
+                aspect: item.width > 0 && item.height > 0 ? item.width / item.height : 1,
+                fullUrl: imageURL, tileUrl: imageURL,
               };
             });
             return { ...json, photos: photos, photoCount: photos.length, albumCount: 1 };

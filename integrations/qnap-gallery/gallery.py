@@ -1,97 +1,161 @@
-"""Read-only recursive photo gallery. Bind only to a private HTTPS proxy."""
+"""Serve only photographs in the configured read-only album."""
+import errno
 import hashlib
-import io
 import json
 import os
 import re
+import shutil
+import stat
 import threading
-import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from PIL import Image, ImageOps
-
 ROOT = Path(os.environ.get("GLANCE_PHOTO_DIR", "/photos")).resolve(strict=True)
 ORIGIN = os.environ.get("GLANCE_ORIGIN", "https://glance-psi-seven.vercel.app")
-EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
-LOCK = threading.Lock()
+FORMATS = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
+           ".gif": "image/gif", ".webp": "image/webp"}
+PATH_FLAGS = os.O_DIRECTORY | os.O_NOFOLLOW
+REQUESTS = threading.BoundedSemaphore(4)
 INDEX = {}
-INDEXED_AT = float("-inf")
 
 
-def get_index():
-    global INDEX, INDEXED_AT
-    with LOCK:
-        if time.monotonic() - INDEXED_AT < 300:
-            return INDEX
-        updated = {}
-        for folder, subfolders, files in os.walk(ROOT):
-            subfolders[:] = [
-                name for name in subfolders
-                if not name.startswith((".", "@", "#")) and not (Path(folder) / name).is_symlink()
-            ]
-            for name in files:
-                path = Path(folder) / name
-                if name.startswith(".") or path.suffix.lower() not in EXTENSIONS or path.is_symlink():
-                    continue
-                try:
-                    with Image.open(path) as image:
-                        width, height = image.size
-                        if image.getexif().get(274) in (5, 6, 7, 8):
-                            width, height = height, width
-                except (OSError, ValueError, Image.DecompressionBombError):
-                    continue
-                identity = hashlib.sha256(os.fsencode(path.relative_to(ROOT))).hexdigest()
-                updated[identity] = (path, width, height)
-        INDEX = updated
-        INDEXED_AT = time.monotonic()
-        return INDEX
+def fingerprint(info):
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+
+def photos():
+    for directory, subfolders, files in os.walk(ROOT, followlinks=False):
+        subfolders[:] = sorted(name for name in subfolders if not name.startswith((".", "@", "#")))
+        for name in sorted(files):
+            mime = FORMATS.get(Path(name).suffix.lower())
+            if not mime or name.startswith("."):
+                continue
+            path = Path(directory) / name
+            try:
+                info = path.lstat()
+            except OSError:
+                continue
+            if stat.S_ISREG(info.st_mode):
+                relative = path.relative_to(ROOT).parts
+                version = fingerprint(info)
+                identity = hashlib.sha256(os.fsencode(str(Path(*relative))) + repr(version).encode()).hexdigest()
+                yield identity, (relative, mime, version)
+
+
+def open_photo(entry):
+    relative, _, version = entry
+    directory = os.open(ROOT, PATH_FLAGS)
+    try:
+        for component in relative[:-1]:
+            child = os.open(component, PATH_FLAGS, dir_fd=directory)
+            os.close(directory)
+            directory = child
+        fd = os.open(relative[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+    finally:
+        os.close(directory)
+    with os.fdopen(fd, "rb") as photo:
+        info = os.fstat(photo.fileno())
+        if not stat.S_ISREG(info.st_mode) or fingerprint(info) != version:
+            raise OSError(errno.ENOENT, "Photo changed")
+        return os.fdopen(os.dup(photo.fileno()), "rb")
+
+
+def build_index():
+    index = dict(photos())
+    if not index:
+        raise RuntimeError("No supported images in the configured album")
+    return index
 
 
 class Gallery(BaseHTTPRequestHandler):
-    def send_data(self, content_type, body):
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(15)
+
+    def send_headers(self, content_type, length):
         self.send_response(200)
         self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "private, max-age=60")
+        self.send_header("Content-Length", str(length))
+        self.send_header("Cache-Control", "private, no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Access-Control-Allow-Origin", ORIGIN)
+        self.send_header("Cross-Origin-Resource-Policy", "cross-origin")
+        if self.headers.get("Origin") == ORIGIN:
+            self.send_header("Access-Control-Allow-Origin", ORIGIN)
+        self.send_header("Vary", "Origin")
         self.end_headers()
-        self.wfile.write(body)
+
+    def do_OPTIONS(self):
+        if self.headers.get("Origin") != ORIGIN:
+            self.send_error(403)
+            return
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", ORIGIN)
+        self.send_header("Access-Control-Allow-Methods", "GET, HEAD")
+        if self.headers.get("Access-Control-Request-Private-Network") == "true":
+            self.send_header("Access-Control-Allow-Private-Network", "true")
+        self.send_header("Vary", "Origin")
+        self.end_headers()
 
     def do_GET(self):
-        path = urlsplit(self.path).path.removeprefix("/glance-photos")
-        if path == "/manifest.json":
-            photos = [
-                {"id": identity, "width": width, "height": height}
-                for identity, (_, width, height) in sorted(get_index().items())
-            ]
-            self.send_data("application/json", json.dumps(photos).encode())
-            return
+        self.serve_album(send_body=True)
 
-        match = re.fullmatch(r"/image/([0-9a-f]{64})", path)
-        entry = get_index().get(match[1]) if match else None
-        if entry:
-            photo = entry[0]
-            try:
-                if photo.is_symlink() or not photo.resolve(strict=True).is_relative_to(ROOT):
-                    self.send_error(404)
-                    return
-                with Image.open(photo) as image:
-                    display = ImageOps.exif_transpose(image)
-                    display.thumbnail((1920, 1440))
-                    body = io.BytesIO()
-                    display.convert("RGB").save(body, "JPEG", quality=86)
-                self.send_data("image/jpeg", body.getvalue())
+    def do_HEAD(self):
+        self.serve_album(send_body=False)
+
+    def serve_album(self, send_body):
+        origin = self.headers.get("Origin")
+        if origin and origin != ORIGIN:
+            self.send_error(403)
+            return
+        path = urlsplit(self.path).path.removeprefix("/glance-photos")
+        if path == "/healthz":
+            self.send_headers("text/plain", 0)
+            return
+        if not REQUESTS.acquire(blocking=False):
+            self.send_error(503)
+            return
+        try:
+            if path == "/manifest.json":
+                body = MANIFEST
+                self.send_headers("application/json", len(body))
+                if send_body:
+                    self.wfile.write(body)
                 return
-            except (OSError, ValueError, Image.DecompressionBombError):
-                pass
-        self.send_error(404)
+
+            match = re.fullmatch(r"/image/([0-9a-f]{64})", path)
+            if path == "/cover":
+                entry = INDEX[COVER_ID]
+            else:
+                entry = INDEX.get(match[1]) if match else None
+            if entry is None:
+                self.send_error(404)
+                return
+            try:
+                photo = open_photo(entry)
+            except OSError:
+                self.send_error(404)
+                return
+            with photo:
+                self.send_headers(entry[1], os.fstat(photo.fileno()).st_size)
+                if send_body:
+                    shutil.copyfileobj(photo, self.wfile, length=64 * 1024)
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            pass
+        finally:
+            REQUESTS.release()
 
     def log_message(self, _format, *_args):
         pass
 
 
 if __name__ == "__main__":
+    INDEX = build_index()
+    COVER_ID = next(iter(INDEX))
+    MANIFEST = json.dumps(
+        [{"id": identity, "width": 0, "height": 0, **({"cover": True} if identity == COVER_ID else {})}
+         for identity in INDEX],
+        separators=(",", ":"),
+    ).encode()
+    print(f"Gallery ready: {len(INDEX)} supported images", flush=True)
     ThreadingHTTPServer((os.environ.get("GLANCE_BIND", "127.0.0.1"), 8765), Gallery).serve_forever()

@@ -71,6 +71,37 @@ export function InsightsBand(props: InsightsBandProps) {
 
   return (
     <div>
+      <section class="air-quality-strip" aria-label="Jakość powietrza">
+        <h2 class="insights-title">Jakość powietrza</h2>
+        <div class="air-quality-reading">
+          <span class="atmos-metric-label">AQI</span>
+          {aqiVal !== null && aqiDesc ? (
+            <div class="atmos-metric-value-row">
+              <span class="metric-dot" style={{ backgroundColor: aqiDesc.color }} />
+              <strong>{aqiVal}</strong>
+              <span class="air-quality-detail">{aqiDesc.label}</span>
+            </div>
+          ) : <span class="air-quality-detail">Brak danych</span>}
+        </div>
+        {[
+          { label: 'PM2,5', current: weather.pm25, average: weather.pm25Average24h, guideline: 15 },
+          { label: 'PM10', current: weather.pm10, average: weather.pm10Average24h, guideline: 45 },
+        ].map(function (pm) {
+          return (
+            <div class="air-quality-reading" key={pm.label}>
+              <span class="atmos-metric-label">{pm.label}</span>
+              <div class="atmos-metric-value-row">
+                <strong>{pm.current == null ? '—' : locale(pm.current, 1)}</strong>
+                <span class="air-quality-detail">µg/m³</span>
+              </div>
+              <small title="Średnia z ostatnich 24 godzin względem zalecenia WHO">
+                {pm.average == null ? 'Brak średniej 24 h' :
+                  Math.round(100 * pm.average / pm.guideline) + '% WHO (24 h)'}
+              </small>
+            </div>
+          );
+        })}
+      </section>
       <section class="insights-band" aria-label="Prognoza pięciodniowa i warunki pogodowe">
         <div class="insights-card insights-forecast">
           <div class="insights-header">
@@ -141,46 +172,10 @@ export function InsightsBand(props: InsightsBandProps) {
 
         <div class="insights-card insights-atmosphere">
           <div class="insights-header">
-            <span class="insights-title">Powietrze i warunki</span>
+            <span class="insights-title">Warunki pogodowe</span>
             {conditionsSummary ? (
               <span class="insights-sub">{conditionsSummary}</span>
             ) : null}
-          </div>
-
-          <div class="atmos-metrics">
-            <div class="atmos-metric-box">
-              <div class="atmos-metric-label">Jakość powietrza</div>
-              {aqiVal !== null && aqiDesc ? (
-                <div class="atmos-metric-value-row">
-                  <span
-                    class="metric-dot"
-                    style={{ backgroundColor: aqiDesc.color }}
-                  />
-                  <span class="atmos-metric-num">{aqiVal}</span>
-                  <span class="atmos-metric-tag">{aqiDesc.label}</span>
-                </div>
-              ) : (
-                <div class="atmos-metric-value-row">
-                  <span class="atmos-metric-tag">Brak danych</span>
-                </div>
-              )}
-            </div>
-
-            {[
-              { label: 'PM2,5', current: weather.pm25, average: weather.pm25Average24h, guideline: 15 },
-              { label: 'PM10', current: weather.pm10, average: weather.pm10Average24h, guideline: 45 },
-            ].map(function (pm) {
-              return (
-                <div class="atmos-metric-box pm-reading" key={pm.label}>
-                  <div class="atmos-metric-label">{pm.label} <span class="atmos-metric-inline-sub">µg/m³</span></div>
-                  <span class="atmos-metric-num">{pm.current == null ? '—' : locale(pm.current, 1)}</span>
-                  <small title="Średnia z ostatnich 24 godzin względem zalecenia WHO">
-                    {pm.average == null ? 'Brak średniej 24 h' :
-                      Math.round(100 * pm.average / pm.guideline) + '% WHO (24 h)'}
-                  </small>
-                </div>
-              );
-            })}
           </div>
 
           <div class="daylight-block">

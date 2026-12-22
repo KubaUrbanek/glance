@@ -45,5 +45,3 @@
   font-size: 13px;
 }
 .weather-next-hours > * { margin: 3px 12px 3px 0; }
-.pm-reading { border-left: 1px solid rgba(126, 145, 161, .32); }
-.pm-reading small { display: block; font-size: 10px; white-space: nowrap; }

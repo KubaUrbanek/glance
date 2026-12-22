@@ -215,7 +215,7 @@ var DEFAULT_NIGHT_MODE: NightModeConfig = {
   enabled: true,
   startHour: 23,
   endHour: 7,
-  dimOpacity: 0.55,
+  dimOpacity: 0,
 };
 var DEMO_OVERRIDE = getDemoOverride();
 

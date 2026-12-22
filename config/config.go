@@ -219,8 +219,8 @@ func ParseAndNormalizeConfig(raw []byte) (DashboardConfig, error) {
 	if cfg.Ambient.ResumeAfterSeconds < 10 {
 		cfg.Ambient.ResumeAfterSeconds = 60
 	}
-	if cfg.NightMode.DimOpacity <= 0 || cfg.NightMode.DimOpacity > 0.9 {
-		cfg.NightMode.DimOpacity = 0.55
+	if cfg.NightMode.DimOpacity < 0 || cfg.NightMode.DimOpacity > 0.9 {
+		cfg.NightMode.DimOpacity = 0
 	}
 	if cfg.Calendar.TripCountdownDays <= 0 {
 		cfg.Calendar.TripCountdownDays = 90

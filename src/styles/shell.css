@@ -37,15 +37,15 @@
   width: 40px;
   padding: 6px 0;
   border-radius: 999px;
-  background-color: rgba(28, 46, 82, 0.38);
-  color: rgba(255, 255, 255, 0.78);
-  opacity: 0.74;
+  background-color: rgba(23, 36, 60, 0.82);
+  color: rgba(255, 255, 255, 0.96);
+  opacity: 1;
   transition: opacity 0.3s ease, background-color 0.6s ease, color 0.4s ease;
 }
 
 .carousel-rail:hover,
 .carousel-rail:active {
-  opacity: 0.98;
+  opacity: 1;
 }
 
 .carousel-rail-light {
@@ -54,14 +54,13 @@
 }
 
 .carousel-rail-photos {
-  background-color: rgba(6, 9, 17, 0.42);
-  color: rgba(255, 255, 255, 0.84);
-  opacity: 0.45;
+  background-color: rgba(6, 9, 17, 0.78);
+  color: #fff;
 }
 
 .carousel-rail-photos:hover,
 .carousel-rail-photos:active {
-  opacity: 0.95;
+  opacity: 1;
 }
 
 .rail-btn {
@@ -75,7 +74,7 @@
   border-radius: 999px;
   background: transparent;
   color: inherit;
-  opacity: 0.62;
+  opacity: 0.86;
   cursor: pointer;
   outline: none;
   -webkit-appearance: none;
@@ -151,8 +150,7 @@
 
 .rotate-countdown-photos {
   background-color: rgba(6, 9, 17, 0.42);
-  color: rgba(255, 255, 255, 0.84);
-  opacity: 0.45;
+  color: #fff;
 }
 
 .rotate-countdown-paused {

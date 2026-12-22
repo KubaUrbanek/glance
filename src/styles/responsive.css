@@ -526,9 +526,9 @@
   .carousel-rail .rail-btn { width: 44px; height: 44px; margin: 0; }
   .weather-slide .active-stage { min-height: 0; }
   .hero-top { flex-wrap: wrap; align-items: flex-start; }
-  .hero-top-center { position: static; transform: none; width: 100%; margin-bottom: 8px; }
+  .hero-top-center { position: static; transform: none; flex: 0 0 100%; margin-bottom: 8px; }
   .hero-top-center .top-controls { justify-content: center; }
-  .hero-left, .hero-right { flex: 1 1 0; min-width: 0; }
+  .hero-left, .hero-right { flex: 1 1 42%; min-width: 0; }
   .hero-weather-main .weather-icon { max-width: 44px; }
   .hero-clock-digits, .hero-clock-colon, .hero-temp { font-size: clamp(32px, 10vw, 58px); }
   .hero-location-row, .hero-meta-row { flex-wrap: wrap; white-space: normal; }

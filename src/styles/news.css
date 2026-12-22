@@ -1,6 +1,6 @@
 /* ==========================================================================
    Headlines Dashboard (Slide 4): one column per RSS feed in NEWS_FEEDS
-   Safari 12-safe: no flex gap, uses -webkit- line clamp and mask.
+   Safari 12-safe: no flex gap, uses -webkit- line clamp.
    ========================================================================== */
 .news-slide {
   position: relative;
@@ -157,14 +157,11 @@
   color: #ffffff;
 }
 
-/* Lists fade out at the bottom instead of cutting an item in half */
 .news-list {
   list-style: none;
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(to bottom, #000 90%, rgba(0, 0, 0, 0) 100%);
-  mask-image: linear-gradient(to bottom, #000 90%, rgba(0, 0, 0, 0) 100%);
 }
 
 .news-item {

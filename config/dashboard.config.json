@@ -9,7 +9,7 @@
     "dimOpacity": 0.55
   },
   "ambient": {
-    "enabled": true,
+    "enabled": false,
     "resumeAfterSeconds": 60
   },
   "refresh": {
@@ -24,7 +24,7 @@
     "photos": true
   },
   "carousel": {
-    "autoRotate": true,
+    "autoRotate": false,
     "intervalSeconds": 15,
     "manualPauseSeconds": 60,
     "schedule": [

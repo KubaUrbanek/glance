@@ -34,7 +34,7 @@ func TestParseAndNormalizeCarouselSchedule(t *testing.T) {
 			t.Fatalf("derived FX pair %d: got %+v, want %s", i, cfg.World.FXPairs[i], sym)
 		}
 	}
-	if cfg.Ambient.Enabled == nil || !*cfg.Ambient.Enabled || cfg.Ambient.ResumeAfterSeconds != 60 {
+	if cfg.Ambient.Enabled == nil || *cfg.Ambient.Enabled || cfg.Ambient.ResumeAfterSeconds != 60 {
 		t.Fatalf("unexpected ambient config: %+v", cfg.Ambient)
 	}
 	if cfg.Photos.SlideIntervalSeconds != 15 {

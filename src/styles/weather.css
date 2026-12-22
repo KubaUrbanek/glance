@@ -1108,28 +1108,57 @@
   fill: var(--wi-bolt);
 }
 
-.air-quality-strip {
+.weather-slide .dashboard-content {
+  justify-content: flex-start;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.weather-slide .active-stage {
+  flex: 0 0 auto;
+  min-height: 100%;
+}
+
+.weather-overview {
   display: grid;
-  grid-template-columns: minmax(100px, 0.9fr) repeat(3, minmax(0, 1fr));
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  align-items: start;
+  grid-gap: 14px;
   margin-top: 12px;
-  padding: 10px 16px;
-  border-radius: 16px;
+}
+
+.weather-local-forecast { min-width: 0; }
+.weather-local-forecast .insights-band { display: block; margin-top: 0; }
+.weather-local-forecast .insights-forecast { margin: 0 0 10px; }
+.weather-local-forecast .daylight-block { padding-top: 0; border-top: 0; }
+.weather-local-forecast .daily-grid { margin-top: 2px; }
+
+.airly-panel {
+  width: 280px;
+  max-width: 100%;
+  justify-self: center;
+  text-align: center;
+}
+
+.airly-panel iframe {
+  display: block;
+  width: 280px;
+  max-width: 100%;
+  height: 380px;
+  border: 0;
+  border-radius: 12px;
   background-color: var(--surface-ribbon);
-  box-shadow: 0 8px 24px var(--card-shadow);
 }
 
-.air-quality-strip h2 { margin: 0 12px 0 0; line-height: 1.3; }
-.air-quality-reading { min-width: 0; border-left: 1px solid var(--divider-line); padding-left: 12px; }
-.air-quality-reading strong { font-size: 23px; font-variant-numeric: tabular-nums; }
-.air-quality-reading small { display: block; font-size: 12px; color: var(--text-secondary); }
-.air-quality-detail { margin-left: 6px; font-size: 13px; color: var(--text-secondary); }
-.insights-atmosphere .daylight-block { padding-top: 0; border-top: 0; }
-
-@media (max-width: 630px) {
-  .air-quality-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 8px; }
-  .air-quality-strip h2 { grid-column: 1 / -1; margin: 0 0 6px 6px; font-size: 12px; }
-  .air-quality-reading { padding-left: 6px; }
-  .air-quality-reading strong { font-size: 19px; }
-  .air-quality-reading .atmos-metric-value-row { flex-wrap: wrap; }
+.airly-panel a {
+  display: inline-block;
+  color: var(--text-primary);
+  font-size: 13px;
+  padding: 8px 0;
 }
+
+.theme-day .weather-overview .insights-card,
+.theme-day .hourly-ribbon { background-color: rgba(248, 252, 255, .86); }
+.theme-day .weather-overview .insights-sub,
+.theme-day .weather-overview .daylight-item-label { color: #35506a; }

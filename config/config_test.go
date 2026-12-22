@@ -37,8 +37,8 @@ func TestParseAndNormalizeCarouselSchedule(t *testing.T) {
 	if cfg.Ambient.Enabled == nil || *cfg.Ambient.Enabled || cfg.Ambient.ResumeAfterSeconds != 60 {
 		t.Fatalf("unexpected ambient config: %+v", cfg.Ambient)
 	}
-	if cfg.Photos.SlideIntervalSeconds != 15 {
-		t.Fatalf("expected default photos slideIntervalSeconds 15, got %d", cfg.Photos.SlideIntervalSeconds)
+	if cfg.Photos.SlideIntervalSeconds != 5 {
+		t.Fatalf("expected default photos slideIntervalSeconds 5, got %d", cfg.Photos.SlideIntervalSeconds)
 	}
 	if cfg.IdleResetSeconds != 60 {
 		t.Fatalf("expected default idleResetSeconds 60, got %d", cfg.IdleResetSeconds)

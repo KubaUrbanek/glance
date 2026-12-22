@@ -13,7 +13,6 @@ import {
   parseMinutesFromHHMM,
 } from '../utils/time';
 import {
-  describeAQI,
   describeWMO,
   formatTemp,
   formatTempDeltaYesterday,
@@ -220,12 +219,6 @@ export function HeroSpotlight(props: HeroSpotlightProps) {
     : [];
 
   var rainHeadsUp = getRainHeadsUp(weather, timeFormat);
-  var aqiVal = weather && typeof weather.usAqi === 'number' ? weather.usAqi : null;
-  var aqiHeadsUp =
-    aqiVal !== null && aqiVal >= 101
-      ? 'AQI ' + String(aqiVal) + ' · ' + describeAQI(aqiVal).label
-      : null;
-
   var deltaText = weather
     ? formatTempDeltaYesterday(weather.tempDeltaYesterdayC, units)
     : null;
@@ -255,9 +248,6 @@ export function HeroSpotlight(props: HeroSpotlightProps) {
             </span>
             {rainHeadsUp ? (
               <span class="headsup-pill headsup-rain">{rainHeadsUp}</span>
-            ) : null}
-            {aqiHeadsUp ? (
-              <span class="headsup-pill headsup-aqi">{aqiHeadsUp}</span>
             ) : null}
           </div>
 

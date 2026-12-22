@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -108,12 +109,17 @@ func NewsHandler(w http.ResponseWriter, r *http.Request) {
 	forceRefresh := r.URL.Query().Get("refresh") == "1"
 
 	sources := parseNewsFeedsFromEnv()
+	youtube := strings.TrimSpace(os.Getenv("NEWS_YOUTUBE_CHANNELS"))
+	feedCount := len(sources)
+	if youtube != "" {
+		feedCount++
+	}
 	resp := NewsResponse{
 		FetchedAt:  time.Now().UTC().Format(time.RFC3339),
 		Date:       time.Now().In(loadTimezoneSafe(tzName)).Format("2006-01-02"),
-		Configured: len(sources) > 0,
+		Configured: feedCount > 0,
 		TLDR:       geminiAPIKey() != "",
-		Feeds:      make([]NewsFeed, len(sources)),
+		Feeds:      make([]NewsFeed, feedCount),
 	}
 
 	var wg sync.WaitGroup
@@ -141,6 +147,13 @@ func NewsHandler(w http.ResponseWriter, r *http.Request) {
 			resp.Feeds[i] = feed
 		}(i, src)
 	}
+	if youtube != "" {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			resp.Feeds[len(sources)] = youtubeNewsFeed(youtube, forceRefresh)
+		}()
+	}
 	wg.Wait()
 
 	// The feed list comes from an env var, so never cache it on a shared edge
@@ -151,6 +164,80 @@ func NewsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = json.NewEncoder(w).Encode(resp)
+}
+
+var youtubeChannelID = regexp.MustCompile(`^UC[A-Za-z0-9_-]{22}$`)
+var youtubeAITopic = regexp.MustCompile(`(?i)(\bagents?\b|agentic|harness|claude|codex|copilot|agent skills|(^|[^a-z])mcp([^a-z]|$)|vibe coding|coding model|open[- ]weight model|chatgpt|gemini|llm)`)
+
+func youtubeNewsFeed(setting string, force bool) NewsFeed {
+	feed := NewsFeed{Name: "YouTube · AI i kod", URL: "https://www.youtube.com/", Items: []NewsItem{}}
+	if setting == "default" {
+		setting = "UCsBjURrPoezykLs9EqgamOA,UCrDwWp7EBBv4NwvScIpBDOA"
+		// These public videos were checked for length. The channel Atom feed
+		// does not include durations, so verified short picks come first.
+		feed.Items = append(feed.Items,
+			NewsItem{Title: "Claude Code updates: When to use Haiku 4.5, Claude Code on web, and more.", URL: "https://www.youtube.com/watch?v=CBneTpXF1CQ", Source: "Anthropic · 5:15"},
+			NewsItem{Title: "GitHub Copilot now controls your command line...", URL: "https://www.youtube.com/watch?v=P8MfgV9us4o", Source: "Beyond Fireship · 5:14"},
+			NewsItem{Title: "I tried Amazon's new open-weight model... can it beat China?", URL: "https://www.youtube.com/watch?v=jB7dhzsucMs", Source: "Fireship · 5:47"},
+		)
+	}
+	channels := strings.FieldsFunc(setting, func(r rune) bool { return r == ',' || r == '\n' || r == '\r' || r == ' ' })
+	if len(channels) > 4 {
+		channels = channels[:4]
+	}
+	var latest []NewsItem
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	for _, id := range channels {
+		if !youtubeChannelID.MatchString(id) {
+			continue
+		}
+		wg.Add(1)
+		go func(id string) {
+			defer wg.Done()
+			feedURL := "https://www.youtube.com/feeds/videos.xml?channel_id=" + id
+			value, err := cachedNews(feedURL, newsCacheTTL, force, func() (interface{}, error) {
+				return fetchNewsFeed(feedURL)
+			})
+			if err != nil {
+				return
+			}
+			channel := value.(parsedNewsFeed)
+			for _, item := range channel.items {
+				if !strings.HasPrefix(item.URL, "https://www.youtube.com/watch?v=") || !youtubeAITopic.MatchString(item.Title) {
+					continue
+				}
+				item.Source = channel.title
+				mu.Lock()
+				latest = append(latest, item)
+				mu.Unlock()
+			}
+		}(id)
+	}
+	wg.Wait()
+	sort.Slice(latest, func(i, j int) bool {
+		if latest[i].PublishedMs == latest[j].PublishedMs {
+			return latest[i].URL < latest[j].URL
+		}
+		return latest[i].PublishedMs > latest[j].PublishedMs
+	})
+	seen := make(map[string]bool)
+	for _, item := range feed.Items {
+		seen[item.URL] = true
+	}
+	for _, item := range latest {
+		if len(feed.Items) >= 8 {
+			break
+		}
+		if !seen[item.URL] {
+			feed.Items = append(feed.Items, item)
+			seen[item.URL] = true
+		}
+	}
+	if len(feed.Items) == 0 {
+		feed.Error = "Brak pasujących filmów z wybranych kanałów"
+	}
+	return feed
 }
 
 // parseNewsFeedsFromEnv reads NEWS_FEEDS: either a JSON array of

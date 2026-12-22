@@ -34,3 +34,7 @@ Dla każdego kalendarza, który chcesz dodać, w Google Calendar otwórz **Ustaw
 ```
 
 Wstaw właściwe tajne adresy bezpośrednio w Vercel i ponów wdrożenie. Dostęp Glance jest tylko do odczytu. Łącza iCal są niezależne od dostępu do Gmaila.
+
+## YouTube w wiadomościach
+
+`NEWS_YOUTUBE_CHANNELS=default` dodaje kolumnę z krótkimi, sprawdzonymi filmami oraz dopasowanymi nowościami z publicznych kanałów Fireship i Anthropic. Możesz wpisać zamiast tego do czterech identyfikatorów kanału YouTube (zaczynających się od `UC`), oddzielonych przecinkiem. Publiczne kanały Atom podają tytuły i daty, więc długość nowości może być różna. Wybór źródeł RSS w `NEWS_FEEDS` działa niezależnie.

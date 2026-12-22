@@ -111,15 +111,6 @@ export function formatConditionsSummary(
   weather: CityWeather,
   units: TempUnit
 ): string | null {
-  if (typeof weather.usAqi === 'number' && !isNaN(weather.usAqi)) {
-    if (weather.usAqi >= 151) {
-      return 'Zła jakość powietrza';
-    }
-    if (weather.usAqi >= 101) {
-      return 'Słaba jakość powietrza';
-    }
-  }
-
   if (weather.isDay) {
     var lowVis = formatLowVisibility(weather.visibilityM, units);
     if (lowVis) {

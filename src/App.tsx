@@ -1219,7 +1219,9 @@ function DashboardShell(props: DashboardShellProps) {
     if (!e.touches || e.touches.length !== 1) return;
     var ignore =
       isInsideClass(e.target, 'cal-day-list') ||
-      isInsideClass(e.target, 'local-weather-metrics');
+      isInsideClass(e.target, 'local-weather-metrics') ||
+      (window.matchMedia('(max-width: 680px), (max-width: 1000px) and (max-height: 540px)').matches &&
+        (isInsideClass(e.target, 'dashboard-content') || isInsideClass(e.target, 'home-dashboard')));
     touchStartRef.current = {
       x: e.touches[0].clientX,
       y: e.touches[0].clientY,

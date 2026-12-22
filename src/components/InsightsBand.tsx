@@ -1,7 +1,6 @@
 import type { CityWeather, TempUnit } from '../types';
 import { formatWeekdayFromISO } from '../utils/time';
 import {
-  describeAQI,
   describeDewPoint,
   describeUV,
   describeWMO,
@@ -12,6 +11,8 @@ import {
   formatWind,
 } from '../utils/weather';
 import { WeatherIcon } from './WeatherIcon';
+
+const AIRLY_WIDGET = 'https://airly.org/widget/v2/?width=280&height=380&autoHeight=true&autoWidth=false&displayMeasurements=true&displayCAQI=true&latitude=50.665546&longitude=17.897025&installationId=123514&legacy=false&indexType=AIRLY_CAQI&language=pl&unitSpeed=metric&unitTemperature=celsius';
 
 interface InsightsBandProps {
   weather: CityWeather | undefined;
@@ -33,8 +34,6 @@ export function InsightsBand(props: InsightsBandProps) {
   }
   var weekSpan = Math.max(1, weekMax - weekMin);
 
-  var aqiVal = typeof weather.usAqi === 'number' ? weather.usAqi : null;
-  var aqiDesc = aqiVal !== null ? describeAQI(aqiVal) : null;
   var showUV = weather.isDay;
   var uvVal =
     typeof weather.uvIndex === 'number'
@@ -70,38 +69,8 @@ export function InsightsBand(props: InsightsBandProps) {
   ];
 
   return (
-    <div>
-      <section class="air-quality-strip" aria-label="Jakość powietrza">
-        <h2 class="insights-title">Jakość powietrza</h2>
-        <div class="air-quality-reading">
-          <span class="atmos-metric-label">AQI</span>
-          {aqiVal !== null && aqiDesc ? (
-            <div class="atmos-metric-value-row">
-              <span class="metric-dot" style={{ backgroundColor: aqiDesc.color }} />
-              <strong>{aqiVal}</strong>
-              <span class="air-quality-detail">{aqiDesc.label}</span>
-            </div>
-          ) : <span class="air-quality-detail">Brak danych</span>}
-        </div>
-        {[
-          { label: 'PM2,5', current: weather.pm25, average: weather.pm25Average24h, guideline: 15 },
-          { label: 'PM10', current: weather.pm10, average: weather.pm10Average24h, guideline: 45 },
-        ].map(function (pm) {
-          return (
-            <div class="air-quality-reading" key={pm.label}>
-              <span class="atmos-metric-label">{pm.label}</span>
-              <div class="atmos-metric-value-row">
-                <strong>{pm.current == null ? '—' : locale(pm.current, 1)}</strong>
-                <span class="air-quality-detail">µg/m³</span>
-              </div>
-              <small title="Średnia z ostatnich 24 godzin względem zalecenia WHO">
-                {pm.average == null ? 'Brak średniej 24 h' :
-                  Math.round(100 * pm.average / pm.guideline) + '% WHO (24 h)'}
-              </small>
-            </div>
-          );
-        })}
-      </section>
+    <div class="weather-overview">
+      <div class="weather-local-forecast">
       <section class="insights-band" aria-label="Prognoza pięciodniowa i warunki pogodowe">
         <div class="insights-card insights-forecast">
           <div class="insights-header">
@@ -241,6 +210,17 @@ export function InsightsBand(props: InsightsBandProps) {
           return <div key={metric.label} class="local-weather-metric"><span>{metric.label}</span><strong>{metric.value}</strong></div>;
         })}
       </div>
+      </div>
+      <section class="airly-panel" aria-label="Jakość powietrza Airly">
+        <iframe
+          title="Airly — jakość powietrza, Opole ul. Hallera, Półwieś"
+          src={AIRLY_WIDGET}
+          width="280"
+          height="380"
+          referrerPolicy="no-referrer"
+        />
+        <a href={AIRLY_WIDGET} target="_blank" rel="noopener noreferrer">Otwórz odczyt czujnika Airly</a>
+      </section>
     </div>
   );
 }

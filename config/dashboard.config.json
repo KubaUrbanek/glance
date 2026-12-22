@@ -40,7 +40,7 @@
     "holidayCountdownDays": 28
   },
   "photos": {
-    "slideIntervalSeconds": 15,
+    "slideIntervalSeconds": 5,
     "holidayThemes": {
       "lunar-new-year": { "enabled": true, "start": "lunar-12-23", "end": "lunar-01-07" },
       "lantern": { "enabled": true, "start": "lunar-01-13", "end": "lunar-01-15" },

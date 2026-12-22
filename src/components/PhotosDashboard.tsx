@@ -8,6 +8,7 @@ import type {
   TempUnit,
   TimeFormat,
 } from '../types';
+import { cachedPhotoURL, clearPhotoCache } from '../utils/photoCache';
 import { buildCollageDeck } from '../utils/collage';
 import type { CollageFrame } from '../utils/collage';
 import { getDemoPhotosResponse, isPhotosDemoMode } from '../data/demoPhotos';
@@ -39,6 +40,10 @@ function preloadFrameImages(frame: CollageFrame | null): void {
   if (!frame) return;
   var isSingle = frame.layout === 'single' || frame.layout === 'single-portrait';
   for (var i = 0; i < frame.items.length; i++) {
+    if (frame.items[i].id.indexOf('qnap-') === 0) {
+      void cachedPhotoURL(frame.items[i].fullUrl);
+      continue;
+    }
     var img = new Image();
     try {
       img.referrerPolicy = 'no-referrer';
@@ -47,6 +52,27 @@ function preloadFrameImages(frame: CollageFrame | null): void {
     }
     img.src = isSingle ? frame.items[i].fullUrl : frame.items[i].tileUrl;
   }
+}
+
+function PhotoFrameView(props: { frame: CollageFrame; locations: { [id: string]: string } }) {
+  var item = props.frame.items[0];
+  var isQnap = item && item.id.indexOf('qnap-') === 0;
+  var [image, setImage] = useState<{ source: string; url: string } | null>(null);
+  useEffect(function () {
+    if (!isQnap) return;
+    var active = true;
+    cachedPhotoURL(item.fullUrl).then(function (url) {
+      if (active) setImage({ source: item.fullUrl, url: url });
+    });
+    return function () { active = false; };
+  }, [isQnap, item && item.fullUrl]);
+
+  if (!isQnap) return renderCollageFrame(props.frame, props.locations);
+  if (!image || image.source !== item.fullUrl) return null;
+  return renderCollageFrame({
+    ...props.frame,
+    items: [{ ...item, fullUrl: image.url, tileUrl: image.url }],
+  }, props.locations);
 }
 
 function formatRelativePhotoDate(item: PhotoItem): string {
@@ -346,6 +372,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
 
   var _timerResetState = useState<number>(0);
   var timerResetTick = _timerResetState[0];
+  var [interacting, setInteracting] = useState(false);
   var setTimerResetTick = _timerResetState[1];
 
   var _locState = useState<{ [id: string]: string }>({});
@@ -482,7 +509,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
       .then(function (json: PhotosResponse | null) {
         if (!json || !json.galleryUrl) return json;
         var galleryURL = json.galleryUrl;
-        return fetch(galleryURL, { credentials: 'omit', cache: 'no-cache' })
+        return fetch(galleryURL, { credentials: 'omit', cache: 'default' })
           .then(function (response) {
             if (!response.ok) throw new Error('Album QNAP jest niedostępny.');
             return response.json();
@@ -506,10 +533,8 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
         setResp(json);
         setLoadError(null);
         setIsLoading(false);
-        if (json.photos && json.photos.length > 0) {
-          lastFetchMsRef.current = Date.now();
-          applyPhotoList(json.photos);
-        }
+        lastFetchMsRef.current = Date.now();
+        applyPhotoList(json.photos || []);
         return json;
       })
       .catch(function (err) {
@@ -678,11 +703,11 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
   // Shuffle & advance to the next collage on the configured interval while Photos slide is active
   useEffect(
     function () {
-      if (!props.isActive || deck.length <= 1) {
+      if (!props.isActive || interacting || deck.length <= 1) {
         return;
       }
       // Preload upcoming collage immediately
-      preloadFrameImages(deck[(frameIdx + 1) % deck.length]);
+      if (frameIdx + 1 < deck.length) preloadFrameImages(deck[frameIdx + 1]);
 
       var timerId = window.setTimeout(function () {
         stepFrame(1, false);
@@ -692,7 +717,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
         window.clearTimeout(timerId);
       };
     },
-    [props.isActive, deck, frameIdx, timerResetTick, photoIntervalMs]
+    [props.isActive, interacting, deck, frameIdx, timerResetTick, photoIntervalMs]
   );
 
   // Fetch EXIF locations lazily for the current & upcoming collage frames
@@ -713,6 +738,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
     unmountedRef.current = false;
     return function () {
       unmountedRef.current = true;
+      clearPhotoCache();
       if (fadeTimerRef.current !== null) {
         window.clearTimeout(fadeTimerRef.current);
       }
@@ -720,6 +746,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
   }, []);
 
   function handleTouchStart(e: TouchEvent) {
+    setInteracting(true);
     if (!e.touches || e.touches.length !== 1) {
       touchStartRef.current = null;
       return;
@@ -731,10 +758,12 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
   }
 
   function handleTouchCancel() {
+    setInteracting(false);
     touchStartRef.current = null;
   }
 
   function handleTouchEnd(e: TouchEvent) {
+    setInteracting(false);
     var start = touchStartRef.current;
     touchStartRef.current = null;
     if (!start || !e.changedTouches || e.changedTouches.length === 0) {
@@ -744,16 +773,18 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
     var dy = e.changedTouches[0].clientY - start.y;
     if (Math.abs(dx) >= 48 && Math.abs(dx) >= Math.abs(dy) * 1.25) {
       suppressTapUntilRef.current = Date.now() + 350;
-      stepFrame(dx < 0 ? 1 : -1, true);
+      stepFrame(dx < 0 ? -1 : 1, true);
     }
   }
 
   function handleMouseDown(e: MouseEvent) {
     if (e.button !== 0) return;
+    setInteracting(true);
     mouseStartRef.current = { x: e.clientX, y: e.clientY };
   }
 
   function handleMouseUp(e: MouseEvent) {
+    setInteracting(false);
     var start = mouseStartRef.current;
     mouseStartRef.current = null;
     if (!start) return;
@@ -761,11 +792,12 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
     var dy = e.clientY - start.y;
     if (Math.abs(dx) >= 48 && Math.abs(dx) >= Math.abs(dy) * 1.25) {
       suppressTapUntilRef.current = Date.now() + 350;
-      stepFrame(dx < 0 ? 1 : -1, true);
+      stepFrame(dx < 0 ? -1 : 1, true);
     }
   }
 
   function handleMouseLeave() {
+    setInteracting(false);
     mouseStartRef.current = null;
   }
 
@@ -844,7 +876,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
               class="photos-frame photos-frame-out"
               aria-hidden="true"
             >
-              {renderCollageFrame(prevFrame, locationsById)}
+              <PhotoFrameView frame={prevFrame} locations={locationsById} />
             </div>
           ) : null}
           <div
@@ -855,7 +887,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
                 : 'photos-frame'
             }
           >
-            {renderCollageFrame(currentFrame, locationsById)}
+            <PhotoFrameView frame={currentFrame} locations={locationsById} />
           </div>
           {holidayTheme ? <HolidayFrame theme={holidayTheme} /> : null}
           <div class={ambientHudClass} aria-label="Bieżący czas i pogoda">

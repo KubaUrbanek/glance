@@ -934,3 +934,43 @@
   line-height: 1.45;
   color: var(--text-muted);
 }
+
+.cal-slide .cal-header {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cal-slide .cal-header-center {
+  position: static;
+  transform: none;
+}
+.cal-period {
+  display: flex;
+  padding: 3px;
+  background: rgba(100, 125, 160, .22);
+  border-radius: 16px;
+}
+.cal-period button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 13px;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.cal-period button[aria-pressed="true"] {
+  background: #b6e3ff;
+  color: #10233b;
+  box-shadow: 0 1px 5px rgba(0,0,0,.2);
+}
+@media (max-width: 680px), (max-width: 1000px) and (max-height: 540px) {
+  .cal-slide .cal-month-title { font-size: 18px; }
+  .cal-slide .cal-month-card { height: 380px; }
+  .cal-weekly .cal-month-card { height: 148px; min-height: 148px; }
+  .cal-slide .cal-cell { padding: 4px 1px; }
+  .cal-slide .cal-period button { padding: 0 8px; }
+  .cal-slide .cal-header-center { margin: 0; }
+}

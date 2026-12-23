@@ -9,7 +9,6 @@ import {
   formatRelativeDayLabel,
   formatTripCountdown,
   getNextUpcomingHoliday,
-  getTodayParts,
   getUSHolidaysForYear,
   parseDateKey,
   toDateKey,
@@ -34,6 +33,7 @@ interface MonthPanelProps {
   model: MonthModel;
   className: string;
   isCenter: boolean;
+  weekly: boolean;
   selectedDateKey: string;
   onSelect: (year: number, month: number, dateKey: string) => void;
 }
@@ -46,6 +46,7 @@ class MonthPanel extends Component<MonthPanelProps> {
     var cur = this.props;
     return (
       next.model !== cur.model ||
+      next.weekly !== cur.weekly ||
       next.className !== cur.className ||
       next.selectedDateKey !== cur.selectedDateKey ||
       next.isCenter !== cur.isCenter
@@ -58,6 +59,7 @@ class MonthPanel extends Component<MonthPanelProps> {
     return (
       <div class={props.className} aria-hidden={!props.isCenter}>
             {model.weekRows.map(function (week, wIdx) {
+              if (props.weekly && !week.some(cell => cell.dateKey === props.selectedDateKey)) return null;
               return (
                 <div class="cal-week-row" key={wIdx}>
                   {week.map(function (cell) {
@@ -69,7 +71,7 @@ class MonthPanel extends Component<MonthPanelProps> {
                     var extraCount = cellEvents.length - visibleChips.length;
 
                     var cellClass = 'cal-cell';
-                    if (!cell.inCurrentMonth) cellClass += ' cal-cell-muted';
+                    if (!props.weekly && !cell.inCurrentMonth) cellClass += ' cal-cell-muted';
                     if (cell.isWeekend) cellClass += ' cal-cell-weekend';
                     if (isDayOff) cellClass += ' cal-cell-dayoff';
                     if (cell.isToday) cellClass += ' cal-cell-today';
@@ -79,7 +81,7 @@ class MonthPanel extends Component<MonthPanelProps> {
                       <div
                         key={cell.dateKey}
                         role="button"
-                        tabIndex={0}
+                        tabIndex={props.isCenter ? 0 : -1}
                         class={cellClass}
                         aria-pressed={isSel}
                         onClick={function () {
@@ -177,8 +179,41 @@ interface CalendarDashboardProps {
   onUnauthorized?: () => void;
 }
 
+const warsawDate = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
+function calendarToday(nowMs: number) {
+  const [day, month, year] = warsawDate.format(new Date(nowMs)).split('/').map(Number);
+  return { year, month, day, dateKey: toDateKey(year, month, day) };
+}
+
+type Period = 'week' | 'month';
+const periodKey = 'glance.calendar.period';
+
+function initialPeriod(): Period {
+  try {
+    const saved = sessionStorage.getItem(periodKey);
+    if (saved === 'week' || saved === 'month') return saved;
+  } catch { /* Storage may be disabled. */ }
+  const shortSide = Math.min(screen.width, screen.height);
+  const phone = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ||
+    (navigator.maxTouchPoints > 0 && shortSide > 0 && shortSide <= 540);
+  return phone ? 'week' : 'month';
+}
+
 export function CalendarDashboard(props: CalendarDashboardProps) {
-  var today = getTodayParts(props.nowMs);
+  var today = calendarToday(props.nowMs);
+  const [period, setPeriod] = useState<Period>(initialPeriod);
+  const weekly = period === 'week';
+
+  function choosePeriod(next: Period) {
+    if (isAnimatingRef.current) return;
+    setPeriod(next);
+    try {
+      sessionStorage.setItem(periodKey, next);
+    } catch { /* Component state survives slide changes. */ }
+  }
 
   var _viewYearState = useState<number>(today.year);
   var viewYear = _viewYearState[0];
@@ -476,7 +511,16 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
   }
 
   // Slide the strip one month over (delta = +1 next, -1 previous), then commit
-  function animateMonthShift(delta: number) {
+  function navigatePeriod(delta: number) {
+    if (weekly) {
+      const current = parseDateKey(selectedDateKey);
+      const target = new Date(Date.UTC(current.year, current.month - 1, current.day + delta * 7));
+      const year = target.getUTCFullYear();
+      if (year >= 1900 && year <= 2100) {
+        jumpToDateKey(toDateKey(year, target.getUTCMonth() + 1, target.getUTCDate()));
+      }
+      return;
+    }
     var viewport = weeksViewportRef.current;
     var target = new Date(viewYearRef.current, viewMonthRef.current - 1 + delta, 1);
     if (target.getFullYear() < 1900 || target.getFullYear() > 2100) return;
@@ -528,7 +572,7 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
     var velocity = d.dx / Math.max(1, Date.now() - d.t); // px per ms
     var isSwipe = Math.abs(d.dx) >= 48 || (Math.abs(d.dx) > 24 && Math.abs(velocity) > 0.35);
     if (isSwipe) {
-      animateMonthShift(d.dx < 0 ? 1 : -1);
+      navigatePeriod(d.dx < 0 ? 1 : -1);
     } else {
       flushPendingCacheTick();
     }
@@ -683,7 +727,7 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
       return;
     }
     wheelCooldownRef.current = now + 420;
-    animateMonthShift(e.deltaX > 0 ? 1 : -1);
+    navigatePeriod(e.deltaX > 0 ? 1 : -1);
   }
 
   function handleToggleCalendar(calId: string) {
@@ -904,7 +948,7 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
     : null;
 
   return (
-    <div class="cal-slide">
+    <div class={weekly ? 'cal-slide cal-weekly' : 'cal-slide'}>
       <div class="cal-backdrop" aria-hidden="true" />
 
       <div class="dashboard-content cal-content">
@@ -917,6 +961,10 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
             </h1>
           </div>
 
+          <div class="cal-period" role="group" aria-label="Widok kalendarza">
+            <button type="button" aria-pressed={weekly} onClick={() => choosePeriod('week')}>Tydzień</button>
+            <button type="button" aria-pressed={!weekly} onClick={() => choosePeriod('month')}>Miesiąc</button>
+          </div>
           <div class="cal-header-center">
             <div class="cal-nav-group" role="toolbar" aria-label="Nawigacja kalendarza i odświeżanie">
               <button
@@ -949,10 +997,10 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
                 type="button"
                 class="cal-nav-btn"
                 onClick={function () {
-                  animateMonthShift(-1);
+                  navigatePeriod(-1);
                 }}
-                title="Poprzedni miesiąc"
-                aria-label="Poprzedni miesiąc"
+                title={weekly ? 'Poprzedni tydzień' : 'Poprzedni miesiąc'}
+                aria-label={weekly ? 'Poprzedni tydzień' : 'Poprzedni miesiąc'}
               >
                 <span class="cal-nav-icon" aria-hidden="true">
                   <svg
@@ -986,10 +1034,10 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
                 type="button"
                 class="cal-nav-btn"
                 onClick={function () {
-                  animateMonthShift(1);
+                  navigatePeriod(1);
                 }}
-                title="Następny miesiąc"
-                aria-label="Następny miesiąc"
+                title={weekly ? 'Następny tydzień' : 'Następny miesiąc'}
+                aria-label={weekly ? 'Następny tydzień' : 'Następny miesiąc'}
               >
                 <span class="cal-nav-icon" aria-hidden="true">
                   <svg
@@ -1194,6 +1242,7 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
                   return (
                     <MonthPanel
                       key={String(model.year) + '-' + String(model.month)}
+                      weekly={weekly}
                       model={model}
                       className={panelClass}
                       isCenter={isCenter}

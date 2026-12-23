@@ -1135,28 +1135,42 @@
 .weather-local-forecast .daily-grid { margin-top: 2px; }
 
 .airly-panel {
-  width: 280px;
-  max-width: 100%;
-  justify-self: center;
-  text-align: center;
-}
-
-.airly-panel iframe {
-  display: block;
-  width: 280px;
-  max-width: 100%;
-  height: 380px;
-  border: 0;
-  border-radius: 12px;
-  background-color: var(--surface-ribbon);
-}
-
-.airly-panel a {
-  display: inline-block;
+  min-width: 0;
+  border-radius: 16px;
+  background: var(--surface-ribbon);
   color: var(--text-primary);
-  font-size: 13px;
-  padding: 8px 0;
+  padding: 15px;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
+.airly-panel h3 { font-size: 18px; margin: 0; }
+.airly-panel p { margin: 10px 0; }
+.airly-panel strong { display: block; font-size: 20px; }
+.airly-pm, .airly-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding-top: 8px;
+}
+.airly-pm { border-top: 1px solid currentColor; margin-top: 8px; }
+.airly-pm small { width: 100%; text-align: right; font-size: 13px; }
+.airly-actions a, .airly-actions button {
+  color: inherit;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  font: inherit;
+}
+.airly-actions button {
+  cursor: pointer;
+  padding: 0 14px;
+  border: 1px solid currentColor;
+  border-radius: 22px;
+  background: transparent;
+}
+.airly-actions button:disabled { opacity: .6; }
 
 .theme-day .weather-overview .insights-card,
 .theme-day .hourly-ribbon { background-color: rgba(248, 252, 255, .86); }

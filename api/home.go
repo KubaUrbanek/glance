@@ -17,12 +17,13 @@ import (
 )
 
 type homeTile struct {
-	Entity  string `json:"entity"`
-	Label   string `json:"label"`
-	State   string `json:"state"`
-	Match   string `json:"match,omitempty"`
-	Control bool   `json:"control,omitempty"`
-	Unit    string `json:"unit,omitempty"`
+	Entity   string `json:"entity"`
+	Label    string `json:"label"`
+	State    string `json:"state"`
+	Match    string `json:"match,omitempty"`
+	Eligible bool   `json:"eligible,omitempty"`
+	Control  bool   `json:"control,omitempty"`
+	Unit     string `json:"unit,omitempty"`
 }
 
 type homeSnapshot struct {
@@ -128,7 +129,7 @@ func readHomeSnapshot(w http.ResponseWriter, r *http.Request) {
 			json.Unmarshal([]byte(encoded), &snapshot) == nil &&
 			fresh(snapshot) {
 			for i, t := range snapshot.Tiles {
-				snapshot.Tiles[i].Control = allowed(t.Entity) && t.State != "unavailable" && (strings.HasPrefix(t.Entity, "scene.") || t.State == "on" || t.State == "off")
+				snapshot.Tiles[i].Control = t.Eligible && allowed(t.Entity) && t.State != "unavailable" && (strings.HasPrefix(t.Entity, "scene.") || t.State == "on" || t.State == "off")
 			}
 			result.Status, result.homeSnapshot = "online", snapshot
 		}
@@ -258,7 +259,7 @@ func controlHome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, t := range snap.Tiles {
-		if t.Entity != a.Entity || t.State == "unavailable" || !(a.Action == "run" || a.Action == "on" && t.State == "off" || a.Action == "off" && t.State == "on") {
+		if !t.Eligible || t.Entity != a.Entity || t.State == "unavailable" || !(a.Action == "run" || a.Action == "on" && t.State == "off" || a.Action == "off" && t.State == "on") {
 			continue
 		}
 		// At most one intent per entity per snapshot, even after the consumer claims it.

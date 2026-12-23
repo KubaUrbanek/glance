@@ -15,6 +15,11 @@ The scene timestamp only indicates activation. Existing snapshots remain readabl
 
 1. Verify individual lights and scene definitions in private HA, including linked
    automations. Exclude groups, indirect loads and any unknown effects.
+   Set control to the YAML boolean true only on those reviewed shared_entities
+   entries. All other entries, including old payloads, remain read-only.
+   The sender rejects grouped lights and scenes without complete member targets.
+   The receiver rechecks live member IDs, availability and group attributes before
+   invoking services. These checks cannot detect indirect automation side effects.
 2. Keep the existing Glance login, session secret, GLANCE_HA_PUSH_KEY and Redis.
    Use production-only Vercel secrets GLANCE_HOME_CONTROL_KEY and GLANCE_HOME_CLAIM_KEY
    with distinct random values (at least 32 characters each, independent of login

@@ -35,6 +35,7 @@ script:
       - choose:
           - conditions: >-
               {{ target_id in lights and target_id.startswith('light.')
+                 and state_attr(target_id, 'entity_id') is none
                  and intent == 'on' and is_state(target_id, 'off') }}
             sequence:
               - action: light.turn_on
@@ -42,6 +43,7 @@ script:
                   entity_id: "{{ target_id }}"
           - conditions: >-
               {{ target_id in lights and target_id.startswith('light.')
+                 and state_attr(target_id, 'entity_id') is none
                  and intent == 'off' and is_state(target_id, 'on') }}
             sequence:
               - action: light.turn_off
@@ -49,8 +51,14 @@ script:
                   entity_id: "{{ target_id }}"
           - conditions: >-
               {% set members = state_attr(target_id, 'entity_id') %}
-              {{ intent == 'run' and target_id.startswith('scene.') and target_id in scenes
-                 and states(target_id) != 'unavailable' and members is sequence and members | count > 0
+              {% set check = namespace(safe=true) %}
+              {% for member in (members if members is sequence and members is not string else []) %}
+                {% if state_attr(member, 'entity_id') is not none or states(member) not in ['on', 'off'] %}
+                  {% set check.safe = false %}
+                {% endif %}
+              {% endfor %}
+              {{ check.safe and intent == 'run' and target_id.startswith('scene.') and target_id in scenes
+                 and states(target_id) != 'unavailable' and members is sequence and members is not string and members | count > 0
                  and members | sort == scenes[target_id] | sort
                  and members | reject('match', '^light[.][a-z0-9_]+$') | list | count == 0
                  and members | reject('in', lights) | list | count == 0 }}

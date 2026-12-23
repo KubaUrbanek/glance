@@ -34,13 +34,17 @@ targets = {lamp: {'state': 'on', 'brightness': 50}}
 members = [lamp]
 attrs = {'brightness': 50}
 ctx = dict(states=lambda name: 'unknown' if name == scene else 'on',
-           state_attr=lambda name, key: members if key == 'entity_id' else attrs.get(key),
+           state_attr=lambda name, key: members if name == scene and key == 'entity_id' else attrs.get(key),
            has_value=lambda name: True)
 
 
+def tile(control=False):
+    rendered = push.render(entities=[dict(id=scene, label='Test', targets=targets, control=control)], **ctx)
+    return json.loads(rendered)['tiles'][0]
+
+
 def status():
-    rendered = push.render(entities=[dict(id=scene, label='Test', targets=targets)], **ctx)
-    return json.loads(rendered)['tiles'][0]['match']
+    return tile()['match']
 
 
 def permitted():
@@ -49,6 +53,13 @@ def permitted():
 
 
 assert status() == 'active' and permitted()
+assert not tile()['eligible'] and tile(True)['eligible']
+attrs['entity_id'] = ['light.nested']
+assert status() == 'unknown' and not permitted() and not tile(True)['eligible']
+assert env.from_string(choices[0]['conditions']).render(
+    target_id=lamp, lights=[lamp], intent='on', is_state=lambda *_: True, **ctx
+).strip() == 'False'
+del attrs['entity_id']
 attrs['brightness'] = 51
 assert status() == 'inactive'
 attrs.clear()

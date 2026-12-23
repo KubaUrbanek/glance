@@ -22,3 +22,18 @@
   .home-dashboard .home-tiles {grid-template-columns:1fr}
   .home-dashboard h2 {margin-top:12px}
 }
+.home-info svg {flex:none;margin-left:auto;color:#bbdcd9}
+.home-info[aria-expanded=true] svg {transform:rotate(180deg)}
+.home-dashboard .home-action[role=switch] {
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 14px;background:#294851;color:#effcf6
+}
+.home-action[role=switch] i {
+  width:44px;height:26px;border-radius:16px;background:#72868c;padding:3px
+}
+.home-action[role=switch] i::before {
+  content:"";display:block;width:20px;height:20px;border-radius:50%;background:white
+}
+.home-dashboard .home-action[aria-checked=true] {background:#345f54}
+.home-action[aria-checked=true] i {background:#b5ebd7}
+.home-action[aria-checked=true] i::before {transform:translateX(18px);background:#10251f}

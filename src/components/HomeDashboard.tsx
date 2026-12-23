@@ -44,7 +44,8 @@ export function HomeDashboard(props: { isActive: boolean; onUnauthorized: () => 
   const key = useRef<HTMLInputElement>(null);
   const pending = useRef<{tile: Tile; action: string; since: number; snapshot: string} | null>(null);
   const stamp = data?.updatedAt || '';
-  const online = !failed && data?.status === 'online' && Math.abs(now - Date.parse(stamp)) < 180000;
+  const age = Math.max(now, Date.now()) - Date.parse(stamp);
+  const online = !failed && data?.status === 'online' && age >= -5000 && age < 180000;
   const tiles = data?.tiles || [];
 
   useEffect(() => {
@@ -69,7 +70,7 @@ export function HomeDashboard(props: { isActive: boolean; onUnauthorized: () => 
   }, [data, now, failed]);
 
   async function send(tile: Tile, action: string) {
-    if (!online || busy || !key.current) return;
+    if (!online || busy || !key.current || document.hidden || !navigator.onLine || Date.now() - Date.parse(stamp) >= 180000) return;
     if (!key.current.value) {
       key.current.focus();
       report('Wpisz klucz sterowania.');
@@ -101,11 +102,26 @@ export function HomeDashboard(props: { isActive: boolean; onUnauthorized: () => 
     if (!props.isActive) return;
     var cancelled = false;
 
-    let reading = false;
+    let request: AbortController | undefined;
+    function disconnected() {
+      if (key.current) key.current.value = '';
+      request?.abort();
+      setFailed(true);
+    }
+    function visibility() {
+      if (document.hidden) {
+        if (key.current) key.current.value = '';
+      } else {
+        tick(Date.now());
+        refresh();
+      }
+    }
     function refresh() {
-      if (reading) return;
-      reading = true;
-      fetch('/api/home', { credentials: 'same-origin', cache: 'no-store' })
+      if (request || document.hidden) return;
+      if (!navigator.onLine) return disconnected();
+      request = new AbortController();
+      const timeout = window.setTimeout(() => request?.abort(), 10000);
+      fetch('/api/home', { credentials: 'same-origin', cache: 'no-store', signal: request.signal })
         .then(function (response) {
           if (cancelled) return null;
           if (response.status === 401) {
@@ -122,17 +138,24 @@ export function HomeDashboard(props: { isActive: boolean; onUnauthorized: () => 
           }
         })
         .catch(function () {
-          if (!cancelled) {
-
-            setFailed(true);
-          }
-        }).then(() => { reading = false; });
+          if (!cancelled) setFailed(true);
+        }).then(() => {
+          window.clearTimeout(timeout);
+          request = undefined;
+        });
     }
 
+    window.addEventListener('offline', disconnected);
+    window.addEventListener('online', refresh);
+    document.addEventListener('visibilitychange', visibility);
     refresh();
     var timer = window.setInterval(refresh, busy ? 5000 : 30000);
     return function () {
       cancelled = true;
+      request?.abort();
+      window.removeEventListener('offline', disconnected);
+      window.removeEventListener('online', refresh);
+      document.removeEventListener('visibilitychange', visibility);
       window.clearInterval(timer);
     };
   }, [props.isActive, props.onUnauthorized, busy]);
@@ -156,16 +179,20 @@ export function HomeDashboard(props: { isActive: boolean; onUnauthorized: () => 
           {!items.length && <p class="home-status">Brak scen w odczycie Home Assistant.</p>}
           <div class="home-tiles">{items.map(t => {
             const on = t.state === 'on';
+            const match = online && t.state !== 'unavailable' ? t.match : undefined;
             const value = !online ? 'Stan nieznany' : scene ?
-              t.match === 'active' ? 'Aktywna' : t.match === 'inactive' ? 'Nieaktywna' : 'Stan nieznany' :
+              match === 'active' ? 'Aktywna' : match === 'inactive' ? 'Nieaktywna' : 'Stan nieznany' :
               stateLabels[t.state] || (t.unit ? t.state.replace('.', ',') + ' ' + t.unit : t.state);
-            const active = online && (scene ? t.match === 'active' : on);
+            const active = online && (scene ? match === 'active' : on);
             const light = title === 'Oświetlenie';
             return <article class={'home-card' + (active ? ' lit' : '')} key={t.entity}>
               <button class="home-info" aria-expanded={detail === t.entity}
                 onClick={() => expand(detail === t.entity ? '' : t.entity)}>
                 <span aria-hidden="true">{scene ? '✦' : light ? on && online ? '☀' : '○' : active ? '●' : '◇'}</span>
                 <div>{t.label}<strong>{value}</strong></div>
+                <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+                  <path d="M4 7l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" />
+                </svg>
               </button>
               {scene && activation(t.state) && <small>{activation(t.state)}</small>}
               {(scene || light) && (t.control ?
@@ -174,8 +201,12 @@ export function HomeDashboard(props: { isActive: boolean; onUnauthorized: () => 
                   role={scene ? undefined : 'switch'} aria-checked={scene ? undefined : on}
                   onClick={() => send(t, scene ? 'run' : on ? 'off' : 'on')}>
                   {scene ? 'Uruchom' : on ? 'Wyłącz' : 'Włącz'}
+                  {light && online && <i aria-hidden="true" />}
                 </button> : <small>Tylko podgląd</small>)}
-              {detail === t.entity && <small>{t.entity} · {stamp && new Date(stamp).toLocaleString('pl-PL')}</small>}
+              {detail === t.entity && <small>
+                {scene && <>Stan wynika z ustawień świateł. Godzina oznacza ostatnie uruchomienie.<br /></>}
+                {t.entity} · {stamp && new Date(stamp).toLocaleString('pl-PL')}
+              </small>}
             </article>;
           })}</div>
         </section>;

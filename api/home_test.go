@@ -13,7 +13,7 @@ import (
 
 func TestHomeControl(t *testing.T) {
 	control, claim, push := strings.Repeat("c", 32), strings.Repeat("a", 32), strings.Repeat("p", 32)
-	for k, v := range map[string]string{"GLANCE_HOME_CONTROL_KEY": control, "GLANCE_HOME_CLAIM_KEY": claim, "GLANCE_HA_PUSH_KEY": push, "GLANCE_HOME_ALLOWED": "light.mock,scene.mock,switch.mock", "GLANCE_PASSCODE": "1234", "GLANCE_SESSION_SECRET": strings.Repeat("s", 40), "KV_REST_API_TOKEN": "mock"} {
+	for k, v := range map[string]string{"GLANCE_HOME_CONTROL_KEY": control, "GLANCE_HOME_CLAIM_KEY": claim, "GLANCE_HA_PUSH_KEY": push, "GLANCE_HOME_ALLOWED": "light.mock,scene.mock,switch.mock,light.group", "GLANCE_PASSCODE": "1234", "GLANCE_SESSION_SECRET": strings.Repeat("s", 40), "KV_REST_API_TOKEN": "mock"} {
 		t.Setenv(k, v)
 	}
 	store := map[string]string{}
@@ -69,7 +69,7 @@ func TestHomeControl(t *testing.T) {
 		b, _ := io.ReadAll(w.Result().Body)
 		return string(b)
 	}
-	const payload = `{"tiles":[{"entity":"light.mock","label":"Test","state":"off"},{"entity":"scene.mock","label":"Scene","state":"unknown"}]}`
+	const payload = `{"tiles":[{"entity":"light.group","label":"Group","state":"off","control":true},{"entity":"light.mock","eligible":true,"label":"Test","state":"off"},{"entity":"scene.mock","eligible":true,"label":"Scene","state":"unknown"}]}`
 	request("", push, payload, false, "", 204)
 	hint := func(want string) {
 		t.Helper()
@@ -86,6 +86,7 @@ func TestHomeControl(t *testing.T) {
 	}
 	good := body("light.mock", "on", snap.UpdatedAt)
 	const origin = "https://example.org"
+	request("control", control, body("light.group", "on", snap.UpdatedAt), true, origin, 409)
 	request("control", control, good, false, origin, 401)
 	request("control", push, good, true, origin, 403)
 	request("control", control, good, true, "https://other.example", 403)

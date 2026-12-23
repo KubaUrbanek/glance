@@ -60,9 +60,20 @@ type airState struct {
 // Avoid transparent retries of GET on stale pooled connections.
 var airClient = &http.Client{Transport: &http.Transport{DisableKeepAlives: true}, Timeout: 4 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
-func airStore(args ...string) *airState {
+func airRedisConfig() (string, string) {
 	url, token := os.Getenv("UPSTASH_REDIS_REST_URL"), os.Getenv("UPSTASH_REDIS_REST_TOKEN")
-	if !strings.HasPrefix(url, "https://") || token == "" {
+	if url == "" && token == "" {
+		url, token = os.Getenv("KV_REST_API_URL"), os.Getenv("KV_REST_API_TOKEN")
+	}
+	if !strings.HasPrefix(url, "https://") || strings.TrimSpace(token) == "" {
+		return "", ""
+	}
+	return url, token
+}
+
+func airStore(args ...string) *airState {
+	url, token := airRedisConfig()
+	if url == "" {
 		return nil
 	}
 	body, _ := json.Marshal(append([]string{"EVAL", airlyScript, "1", "glance:airly:123514"}, args...))

@@ -104,3 +104,29 @@ func TestAirlyReservations(t *testing.T) {
 		t.Fatal("provider backoff", s)
 	}
 }
+
+func TestAirlyRedisConfig(t *testing.T) {
+	const primary = "https://primary.invalid"
+	const kv = "https://kv.invalid"
+	for _, tc := range []struct{ name, url, token, kvURL, kvToken, wantURL, wantToken string }{
+		{"primary", primary, "a", kv, "b", primary, "a"},
+		{"existing KV", "", "", kv, "b", kv, "b"},
+		{"partial primary URL", primary, "", kv, "b", "", ""},
+		{"partial primary token", "", "a", kv, "b", "", ""},
+		{"invalid primary", "http://invalid", "a", kv, "b", "", ""},
+		{"read only", "", "", kv, "", "", ""},
+		{"no KV URL", "", "", "", "b", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("UPSTASH_REDIS_REST_URL", tc.url)
+			t.Setenv("UPSTASH_REDIS_REST_TOKEN", tc.token)
+			t.Setenv("KV_REST_API_URL", tc.kvURL)
+			t.Setenv("KV_REST_API_TOKEN", tc.kvToken)
+			t.Setenv("KV_REST_API_READ_ONLY_TOKEN", "readonly")
+			u, v := airRedisConfig()
+			if u != tc.wantURL || v != tc.wantToken {
+				t.Fatal("unexpected Redis pair")
+			}
+		})
+	}
+}

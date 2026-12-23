@@ -445,6 +445,12 @@ function DashboardShell(props: DashboardShellProps) {
   var activeSlide = _slideState[0];
   const [photosPaused, setPhotosPaused] = useState(false);
   const holdPhotos = activeSlide === PHOTOS_SLIDE && photosPaused;
+  // Only initial entry and explicit navigation may authorize an Airly read.
+  const [airlyEntry, setAirlyEntry] = useState(() => {
+    const nav = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined;
+    const reload = nav ? nav.type === 'reload' : performance.navigation?.type === 1;
+    return activeSlide === 0 && !reload && !document.hidden ? 1 : 0;
+  });
   var setActiveSlide = _slideState[1];
 
   var prevSavedSlideRef = useRef<number>(activeSlide);
@@ -629,6 +635,7 @@ function DashboardShell(props: DashboardShellProps) {
 
   function handleManualSlideSelect(nextSlide: number) {
     recordUserActivity();
+    if (nextSlide === 0) setAirlyEntry(n => n + 1);
     setActiveSlide(nextSlide);
   }
 
@@ -717,6 +724,7 @@ function DashboardShell(props: DashboardShellProps) {
         });
       } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
         setActiveSlide(function (prev) {
+          if (prev === 1) setAirlyEntry(n => n + 1);
           return prev > 0 ? prev - 1 : prev;
         });
       }
@@ -1007,6 +1015,7 @@ function DashboardShell(props: DashboardShellProps) {
           var latestSchedule = rotationScheduleRef.current;
           var targetIdx = nextIdx % latestSchedule.length;
           scheduleIdxRef.current = targetIdx;
+          setAirlyEntry(0);
           setActiveSlide(latestSchedule[targetIdx].slide);
         }, delayMs);
       }
@@ -1321,6 +1330,8 @@ function DashboardShell(props: DashboardShellProps) {
                   }
                 />
                 <InsightsBand
+                  airlyEntry={airlyEntry}
+                  visible={activeSlide === 0 && !ambientVisible}
                   weather={activeWeather}
                   units={units}
                 />

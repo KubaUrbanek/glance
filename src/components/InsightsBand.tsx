@@ -12,9 +12,11 @@ import {
 } from '../utils/weather';
 import { WeatherIcon } from './WeatherIcon';
 
-const AIRLY_WIDGET = 'https://airly.org/widget/v2/?width=280&height=380&autoHeight=true&autoWidth=false&displayMeasurements=true&displayCAQI=true&latitude=50.665546&longitude=17.897025&installationId=123514&legacy=false&indexType=AIRLY_CAQI&language=pl&unitSpeed=metric&unitTemperature=celsius';
+import { AirlyCard } from './AirlyCard';
 
 interface InsightsBandProps {
+  airlyEntry: number;
+  visible: boolean;
   weather: CityWeather | undefined;
   units: TempUnit;
 }
@@ -211,16 +213,7 @@ export function InsightsBand(props: InsightsBandProps) {
         })}
       </div>
       </div>
-      <section class="airly-panel" aria-label="Jakość powietrza Airly">
-        <iframe
-          title="Airly — jakość powietrza, Opole ul. Hallera, Półwieś"
-          src={AIRLY_WIDGET}
-          width="280"
-          height="380"
-          referrerPolicy="no-referrer"
-        />
-        <a href={AIRLY_WIDGET} target="_blank" rel="noopener noreferrer">Otwórz odczyt czujnika Airly</a>
-      </section>
+      <AirlyCard entry={props.airlyEntry} visible={props.visible} />
     </div>
   );
 }

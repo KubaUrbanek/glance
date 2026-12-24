@@ -1,0 +1,68 @@
+# Optional package. Empty allowlists deliberately block all service calls.
+rest_command:
+  glance_claim:
+    url: "https://glance-psi-seven.vercel.app/api/home"
+    method: POST
+    headers:
+      authorization: !secret glance_claim_authorization
+      X-Glance-Home: claim
+    timeout: 5
+    verify_ssl: true
+    payload: "{}"
+    content_type: application/json
+
+script:
+  glance_claim_light_command:
+    alias: "Glance — odbierz polecenie oświetlenia"
+    mode: single
+    trace:
+      stored_traces: 0
+    variables:
+      # Explicit single lights and separately audited light-only scenes.
+      lights: []
+      # Map each approved scene ID to the complete list of member light IDs.
+      scenes: {}
+    sequence:
+      - condition: template
+        value_template: "{{ lights | count > 0 }}"
+      - action: rest_command.glance_claim
+        response_variable: reply
+      - condition: template
+        value_template: "{{ reply.status == 200 and reply.content is mapping and reply.content.entity is defined }}"
+      - variables:
+          target_id: "{{ reply.content.entity }}"
+          intent: "{{ reply.content.action }}"
+      - choose:
+          - conditions: >-
+              {{ target_id in lights and target_id.startswith('light.')
+                 and state_attr(target_id, 'entity_id') is none
+                 and intent == 'on' and is_state(target_id, 'off') }}
+            sequence:
+              - action: light.turn_on
+                target:
+                  entity_id: "{{ target_id }}"
+          - conditions: >-
+              {{ target_id in lights and target_id.startswith('light.')
+                 and state_attr(target_id, 'entity_id') is none
+                 and intent == 'off' and is_state(target_id, 'on') }}
+            sequence:
+              - action: light.turn_off
+                target:
+                  entity_id: "{{ target_id }}"
+          - conditions: >-
+              {% set members = state_attr(target_id, 'entity_id') %}
+              {% set check = namespace(safe=true) %}
+              {% for member in (members if members is sequence and members is not string else []) %}
+                {% if state_attr(member, 'entity_id') is not none or states(member) not in ['on', 'off'] %}
+                  {% set check.safe = false %}
+                {% endif %}
+              {% endfor %}
+              {{ check.safe and intent == 'run' and target_id.startswith('scene.') and target_id in scenes
+                 and states(target_id) != 'unavailable' and members is sequence and members is not string and members | count > 0
+                 and members | sort == scenes[target_id] | sort
+                 and members | reject('match', '^light[.][a-z0-9_]+$') | list | count == 0
+                 and members | reject('in', lights) | list | count == 0 }}
+            sequence:
+              - action: scene.turn_on
+                target:
+                  entity_id: "{{ target_id }}"

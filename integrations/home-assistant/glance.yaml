@@ -4,14 +4,44 @@ rest_command:
     url: "https://glance-psi-seven.vercel.app/api/home"
     method: POST
     headers:
+      X-Glance-Home: snapshot
       authorization: !secret glance_push_authorization
     content_type: "application/json"
     timeout: 10
     payload: >-
       {% set ns = namespace(tiles=[]) %}
       {% for entity in entities %}
+        {% set check = namespace(missing=false, mismatch=false, safe=true) %}
+        {% set targets = entity.get("targets", {}) %}
+        {% set members = state_attr(entity.id, "entity_id") %}
+        {% if targets is not mapping or not targets or not members or members | sort != targets | list | sort or states(entity.id) == "unavailable" %}
+          {% set check.missing = true %}
+          {% set check.safe = false %}
+        {% else %}
+          {% for member, expected in targets.items() %}
+            {% if not member.startswith("light.") or state_attr(member, "entity_id") is not none
+                  or states(member) not in ["on", "off"] or expected is not mapping or expected.get("state") not in ["on", "off"] %}
+              {% set check.missing = true %}
+              {% set check.safe = false %}
+            {% else %}
+              {% for field, goal in expected.items() %}
+                {% set actual = states(member) if field == "state" else state_attr(member, field) %}
+                {% if actual is none or actual in ["unavailable", "unknown"] %}
+                  {% set check.missing = true %}
+                {% elif actual != goal %}
+                  {% set check.mismatch = true %}
+                {% endif %}
+              {% endfor %}
+            {% endif %}
+          {% endfor %}
+        {% endif %}
         {% set ns.tiles = ns.tiles + [{
           "entity": entity.id,
+          "eligible": entity.get("control") is true and (
+            (entity.id.startswith("light.") and members is none and states(entity.id) in ["on", "off"])
+            or (entity.id.startswith("scene.") and check.safe)
+          ),
+          "match": "unknown" if check.missing else ("inactive" if check.mismatch else "active"),
           "label": entity.label,
           "state": states(entity.id),
           "unit": state_attr(entity.id, "unit_of_measurement") | default("", true)
@@ -28,11 +58,26 @@ automation:
         event: start
       - trigger: time_pattern
         minutes: "/1"
+    variables:
+      # Preserve the existing private list. Only include targets for fully audited scenes.
+      shared_entities: []
+    conditions:
+      - condition: template
+        value_template: "{{ shared_entities | count > 0 }}"
     actions:
       - action: rest_command.glance_push
         data:
-          entities:
-            # Replace the examples with the IDs shown in Developer Tools → States.
-            - {id: sensor.temperatura_salon, label: Temperatura w salonie}
-            - {id: sensor.wilgotnosc_salon, label: Wilgotność w salonie}
-            - {id: light.salon, label: Światło w salonie}
+          entities: "{{ shared_entities }}"
+        response_variable: receipt
+      - if:
+          - condition: template
+            value_template: >-
+              {{ receipt.status == 200 and receipt.content is mapping
+                 and receipt.content.get('pending') is true
+                 and is_state('script.glance_claim_light_command', 'off') }}
+        then:
+          - action: script.glance_claim_light_command
+          - delay: "00:00:03"
+          - action: rest_command.glance_push
+            data:
+              entities: "{{ shared_entities }}"

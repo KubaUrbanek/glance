@@ -12,7 +12,7 @@ import {
 } from '../utils/weather';
 import { WeatherIcon } from './WeatherIcon';
 
-const AIRLY_WIDGET = 'https://airly.org/widget/v2/?width=280&height=380&autoHeight=true&autoWidth=false&displayMeasurements=true&displayCAQI=true&latitude=50.665546&longitude=17.897025&installationId=123514&legacy=false&indexType=AIRLY_CAQI&language=pl&unitSpeed=metric&unitTemperature=celsius';
+const AIRLY_WIDGET = 'https://airly.org/widget/v2/?width=280&height=452&autoHeight=true&autoWidth=true&displayMeasurements=true&displayCAQI=true&latitude=50.665546&longitude=17.897025&installationId=123514&legacy=false&indexType=AIRLY_CAQI&language=pl&unitSpeed=metric&unitTemperature=celsius';
 
 interface InsightsBandProps {
   weather: CityWeather | undefined;
@@ -212,14 +212,23 @@ export function InsightsBand(props: InsightsBandProps) {
       </div>
       </div>
       <section class="airly-panel" aria-label="Jakość powietrza Airly">
+        <header class="airly-heading">
+          <h2 class="insights-title">Jakość powietrza</h2>
+          <a href={AIRLY_WIDGET} target="_blank" rel="noopener noreferrer"
+            aria-label="Otwórz odczyt Airly w nowej karcie">
+            Airly
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+              stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 12L12 4M5 4h7v7" />
+            </svg>
+          </a>
+        </header>
         <iframe
           title="Airly — jakość powietrza, Opole ul. Hallera, Półwieś"
           src={AIRLY_WIDGET}
-          width="280"
-          height="380"
+          height="452"
           referrerPolicy="no-referrer"
         />
-        <a href={AIRLY_WIDGET} target="_blank" rel="noopener noreferrer">Otwórz odczyt czujnika Airly</a>
       </section>
     </div>
   );

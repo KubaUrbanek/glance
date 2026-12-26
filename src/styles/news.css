@@ -459,3 +459,18 @@
     opacity: 1;
   }
 }
+
+/* Keep four or five sources legible on tablets. */
+@media (min-width: 681px) and (max-width: 1180px) and (min-height: 541px) {
+  .news-grid-many {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: minmax(0, 1fr);
+    grid-row-gap: 12px;
+  }
+  .news-grid-many .news-card { width: auto !important; padding: 10px 12px 0; }
+  .news-grid-many .news-list { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+}
+@media (min-width: 681px) and (max-width: 920px) and (min-height: 541px) {
+  .news-grid-many { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

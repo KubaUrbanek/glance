@@ -2,6 +2,7 @@ package handler
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"os"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -110,6 +112,12 @@ func NewsHandler(w http.ResponseWriter, r *http.Request) {
 
 	sources := parseNewsFeedsFromEnv()
 	youtube := strings.TrimSpace(os.Getenv("NEWS_YOUTUBE_CHANNELS"))
+	if youtube == "" {
+		youtube = "default"
+	}
+	if youtube == "off" {
+		youtube = ""
+	}
 	feedCount := len(sources)
 	if youtube != "" {
 		feedCount++
@@ -167,18 +175,51 @@ func NewsHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 var youtubeChannelID = regexp.MustCompile(`^UC[A-Za-z0-9_-]{22}$`)
-var youtubeAITopic = regexp.MustCompile(`(?i)(\bagents?\b|agentic|harness|claude|codex|copilot|agent skills|(^|[^a-z])mcp([^a-z]|$)|vibe coding|coding model|open[- ]weight model|chatgpt|gemini|llm)`)
+var youtubeAITopic = regexp.MustCompile(`(?i)\b(agents?|agentic|claude code|codex|copilot|mcp|vibe coding|cursor|ai tools?|gemini cli|chatgpt|claude skills?)\b`)
+var youtubeSkip = regexp.MustCompile(`(?i)\b(shorts|music|song|soundtrack|livestream|podcast)\b`)
+var youtubeWatch = regexp.MustCompile(`^https://www\.youtube\.com/watch\?v=[a-zA-Z0-9_-]{11}$`)
+var youtubeDuration = regexp.MustCompile(`<meta[^>]+itemprop="duration"[^>]+content="PT([0-9]+M)?([0-9]+S)?"`)
+
+// Atom omits runtime. Read only the public watch page's HTML metadata.
+func youtubeSeconds(link string) (int, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2500*time.Millisecond)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
+	if err != nil {
+		return 0, err
+	}
+	req.Header.Set("User-Agent", newsUserAgent)
+	res, err := newsHTTPClient.Do(req)
+	if err != nil {
+		return 0, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return 0, fmt.Errorf("HTTP %d", res.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	if err != nil {
+		return 0, err
+	}
+	match := youtubeDuration.FindSubmatch(body)
+	if match == nil {
+		return 0, fmt.Errorf("duration unavailable")
+	}
+	minutes, _ := strconv.Atoi(strings.TrimSuffix(string(match[1]), "M"))
+	seconds, _ := strconv.Atoi(strings.TrimSuffix(string(match[2]), "S"))
+	return minutes*60 + seconds, nil
+}
 
 func youtubeNewsFeed(setting string, force bool) NewsFeed {
 	feed := NewsFeed{Name: "YouTube · AI i kod", URL: "https://www.youtube.com/", Items: []NewsItem{}}
+	var fallback []NewsItem
 	if setting == "default" {
 		setting = "UCsBjURrPoezykLs9EqgamOA,UCrDwWp7EBBv4NwvScIpBDOA"
 		// These public videos were checked for length. The channel Atom feed
-		// does not include durations, so verified short picks come first.
-		feed.Items = append(feed.Items,
+		// does not include durations, so retain these as a fallback.
+		fallback = append(fallback,
 			NewsItem{Title: "Claude Code updates: When to use Haiku 4.5, Claude Code on web, and more.", URL: "https://www.youtube.com/watch?v=CBneTpXF1CQ", Source: "Anthropic · 5:15"},
 			NewsItem{Title: "GitHub Copilot now controls your command line...", URL: "https://www.youtube.com/watch?v=P8MfgV9us4o", Source: "Beyond Fireship · 5:14"},
-			NewsItem{Title: "I tried Amazon's new open-weight model... can it beat China?", URL: "https://www.youtube.com/watch?v=jB7dhzsucMs", Source: "Fireship · 5:47"},
 		)
 	}
 	channels := strings.FieldsFunc(setting, func(r rune) bool { return r == ',' || r == '\n' || r == '\r' || r == ' ' })
@@ -204,7 +245,7 @@ func youtubeNewsFeed(setting string, force bool) NewsFeed {
 			}
 			channel := value.(parsedNewsFeed)
 			for _, item := range channel.items {
-				if !strings.HasPrefix(item.URL, "https://www.youtube.com/watch?v=") || !youtubeAITopic.MatchString(item.Title) {
+				if !youtubeWatch.MatchString(item.URL) || youtubeSkip.MatchString(item.Title) || !youtubeAITopic.MatchString(item.Title) {
 					continue
 				}
 				item.Source = channel.title
@@ -222,17 +263,49 @@ func youtubeNewsFeed(setting string, force bool) NewsFeed {
 		return latest[i].PublishedMs > latest[j].PublishedMs
 	})
 	seen := make(map[string]bool)
-	for _, item := range feed.Items {
-		seen[item.URL] = true
-	}
+	// Bound metadata requests and preserve recency for equally close matches.
+	var candidates []NewsItem
 	for _, item := range latest {
-		if len(feed.Items) >= 8 {
-			break
-		}
 		if !seen[item.URL] {
-			feed.Items = append(feed.Items, item)
 			seen[item.URL] = true
+			candidates = append(candidates, item)
+			if len(candidates) == 8 {
+				break
+			}
 		}
+	}
+	distance := make(map[string]int)
+	for i, item := range candidates {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			value, err := cachedNews(item.URL, 24*time.Hour, force, func() (interface{}, error) { return youtubeSeconds(item.URL) })
+			if err != nil {
+				return
+			}
+			seconds := value.(int)
+			if seconds < 240 || seconds > 900 {
+				return
+			}
+			delta := seconds - 600
+			if delta < 0 {
+				delta = -delta
+			}
+			mu.Lock()
+			distance[item.URL] = delta
+			mu.Unlock()
+			candidates[i].Source += fmt.Sprintf(" · %d:%02d", seconds/60, seconds%60)
+		}()
+	}
+	wg.Wait()
+	for _, item := range candidates {
+		if _, ok := distance[item.URL]; ok {
+			feed.Items = append(feed.Items, item)
+		}
+	}
+	sort.SliceStable(feed.Items, func(i, j int) bool { return distance[feed.Items[i].URL] < distance[feed.Items[j].URL] })
+	if len(feed.Items) == 0 {
+		feed.Items = append(feed.Items, fallback...)
 	}
 	if len(feed.Items) == 0 {
 		feed.Error = "Brak pasujących filmów z wybranych kanałów"

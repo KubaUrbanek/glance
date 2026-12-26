@@ -37,3 +37,19 @@
 .home-dashboard .home-action[aria-checked=true] {background:#345f54}
 .home-action[aria-checked=true] i {background:#b5ebd7}
 .home-action[aria-checked=true] i::before {transform:translateX(18px);background:#10251f}
+
+/* Leave the mobile navigation outside the scrollable controls. */
+@media (max-width:680px), (max-width:1000px) and (max-height:540px) {
+  .dashboard-root .carousel-slide .home-dashboard {
+    height:calc(100% - 68px);
+    height:calc(100% - 68px - env(safe-area-inset-bottom));
+    padding-bottom:10px;
+  }
+}
+@media (min-width:680px) and (max-height:540px) {
+  .home-dashboard .home-header h1 {font-size:26px}
+  .home-dashboard .home-card {padding:10px}
+  .home-dashboard .home-info {margin-bottom:4px}
+  .home-dashboard small {padding:2px 0 6px}
+  .home-dashboard .home-feedback:not(:empty) {padding:6px}
+}

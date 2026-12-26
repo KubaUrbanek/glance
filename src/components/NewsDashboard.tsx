@@ -85,7 +85,7 @@ export function NewsDashboard(props: NewsDashboardProps) {
   // Fetch (or reuse) the TL;DR whenever a popover opens
   useEffect(
     function () {
-      if (!detail || !tldrEnabled) {
+      if (!detail || !tldrEnabled || detail.item.url.indexOf("https://www.youtube.com/watch?") === 0) {
         setTldr(null);
         return;
       }
@@ -267,7 +267,7 @@ export function NewsDashboard(props: NewsDashboardProps) {
             <div class="news-setup-hint">{loadError ? 'Niedostępne · ' + loadError : 'Wczytywanie…'}</div>
           </div>
         ) : (
-          <div class="news-grid">
+          <div class={feeds.length > 3 ? "news-grid news-grid-many" : "news-grid"}>
             {feeds.map(function (feed, feedIdx) {
               var accent = FEED_ACCENTS[feedIdx % FEED_ACCENTS.length];
               return (

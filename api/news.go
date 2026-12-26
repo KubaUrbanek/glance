@@ -212,15 +212,9 @@ func youtubeSeconds(link string) (int, error) {
 
 func youtubeNewsFeed(setting string, force bool) NewsFeed {
 	feed := NewsFeed{Name: "YouTube · AI i kod", URL: "https://www.youtube.com/", Items: []NewsItem{}}
-	var fallback []NewsItem
-	if setting == "default" {
+	standard := setting == "default"
+	if standard {
 		setting = "UCsBjURrPoezykLs9EqgamOA,UCrDwWp7EBBv4NwvScIpBDOA"
-		// These public videos were checked for length. The channel Atom feed
-		// does not include durations, so retain these as a fallback.
-		fallback = append(fallback,
-			NewsItem{Title: "Claude Code updates: When to use Haiku 4.5, Claude Code on web, and more.", URL: "https://www.youtube.com/watch?v=CBneTpXF1CQ", Source: "Anthropic · 5:15"},
-			NewsItem{Title: "GitHub Copilot now controls your command line...", URL: "https://www.youtube.com/watch?v=P8MfgV9us4o", Source: "Beyond Fireship · 5:14"},
-		)
 	}
 	channels := strings.FieldsFunc(setting, func(r rune) bool { return r == ',' || r == '\n' || r == '\r' || r == ' ' })
 	if len(channels) > 4 {
@@ -304,8 +298,14 @@ func youtubeNewsFeed(setting string, force bool) NewsFeed {
 		}
 	}
 	sort.SliceStable(feed.Items, func(i, j int) bool { return distance[feed.Items[i].URL] < distance[feed.Items[j].URL] })
-	if len(feed.Items) == 0 {
-		feed.Items = append(feed.Items, fallback...)
+	if standard && len(feed.Items) == 0 {
+		// Publication dates from the channels. Chapter timestamps are not runtimes.
+		feed.Name = "YouTube · wybór redakcyjny"
+		feed.Items = []NewsItem{
+			{Title: "This GitHub's #1 Trending Tool Just Replaced Every Claude Code Workflow", URL: "https://www.youtube.com/watch?v=PBkk_NYlM38", Source: "AI LABS · 24.12.2026"},
+			{Title: "How Claude Code works | Anthropic Engineering Team and Lex Fridman", URL: "https://www.youtube.com/watch?v=r4QuwMhPzg4", Source: "Lex Clips · 23.12.2026"},
+			{Title: "Anthropic Just Released A New Playbook For Using Claude Code", URL: "https://www.youtube.com/watch?v=A7DCx2ZTEWg", Source: "AI LABS · 19.12.2026"},
+		}
 	}
 	if len(feed.Items) == 0 {
 		feed.Error = "Brak pasujących filmów z wybranych kanałów"

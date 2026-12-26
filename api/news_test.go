@@ -145,6 +145,9 @@ func TestNewsHandlerReadsConfiguredFeeds(t *testing.T) {
 			if ua := r.Header.Get("User-Agent"); !strings.HasPrefix(ua, "glance-dashboard/") {
 				t.Errorf("expected glance User-Agent, got %q", ua)
 			}
+			if r.URL.Host == "www.youtube.com" {
+				return newsTestResponse(403, ""), nil
+			}
 			switch r.URL.String() {
 			case "https://news.ycombinator.com/rss":
 				return newsTestResponse(200, testHNRSS), nil
@@ -182,7 +185,7 @@ func TestNewsHandlerReadsConfiguredFeeds(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("invalid json: %v", err)
 	}
-	if !resp.Configured || len(resp.Feeds) != 5 || len(resp.Feeds[4].Items) != 2 {
+	if !resp.Configured || len(resp.Feeds) != 5 || len(resp.Feeds[4].Items) != 3 || resp.Feeds[4].Name != "YouTube · wybór redakcyjny" {
 		t.Fatalf("expected 4 RSS feeds and YouTube fallback, got %+v", resp)
 	}
 	names := []string{resp.Feeds[0].Name, resp.Feeds[1].Name, resp.Feeds[2].Name, resp.Feeds[3].Name}

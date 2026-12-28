@@ -7,6 +7,7 @@ import {
   formatConditionsSummary,
   formatDailySummary,
   formatTemp,
+  formatTempDeltaYesterday,
   formatWeekOutlook,
   formatWind,
 } from '../utils/weather';
@@ -52,6 +53,7 @@ export function InsightsBand(props: InsightsBandProps) {
     weather.sunshineSeconds,
     props.units
   );
+  const deltaText = formatTempDeltaYesterday(weather.tempDeltaYesterdayC, props.units);
   var conditionsSummary = formatConditionsSummary(weather, props.units);
   var weekOutlook = formatWeekOutlook(daily, props.units);
 
@@ -209,6 +211,7 @@ export function InsightsBand(props: InsightsBandProps) {
         </div>
       </section>
       <div class="local-weather-metrics" aria-label="Szczegóły pogody">
+        {deltaText && <div class="weather-phone-only weather-delta">{deltaText}</div>}
         {showUV && dewVal !== null && (
           <div class="local-weather-metric weather-phone-only">
             <span>Punkt rosy</span><strong>{formatTemp(dewVal, props.units)}</strong>

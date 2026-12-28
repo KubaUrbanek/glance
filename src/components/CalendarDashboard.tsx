@@ -191,15 +191,18 @@ function calendarToday(nowMs: number) {
 type Period = 'week' | 'month';
 const periodKey = 'glance.calendar.period';
 
+function isCalendarPhone(): boolean {
+  const shortSide = Math.min(screen.width, screen.height);
+  return /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ||
+    (navigator.maxTouchPoints > 0 && shortSide > 0 && shortSide <= 540);
+}
+
 function initialPeriod(): Period {
   try {
     const saved = sessionStorage.getItem(periodKey);
     if (saved === 'week' || saved === 'month') return saved;
   } catch { /* Storage may be disabled. */ }
-  const shortSide = Math.min(screen.width, screen.height);
-  const phone = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ||
-    (navigator.maxTouchPoints > 0 && shortSide > 0 && shortSide <= 540);
-  return phone ? 'week' : 'month';
+  return isCalendarPhone() ? 'week' : 'month';
 }
 
 export function CalendarDashboard(props: CalendarDashboardProps) {
@@ -947,6 +950,57 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
       )
     : null;
 
+  const phone = isCalendarPhone();
+  const sources = calendars.length > 0 ? (
+    <section
+      class="cal-sources-card"
+      role="group"
+      aria-label="Pokaż lub ukryj kalendarze"
+    >
+      {calendars.map(function (cal) {
+        var isHidden = Boolean(hiddenCals[cal.id]);
+        return (
+          <div
+            key={cal.id}
+            role="button"
+            tabIndex={0}
+            class={
+              isHidden
+                ? 'cal-toggle-row cal-toggle-row-off'
+                : 'cal-toggle-row'
+            }
+            aria-pressed={!isHidden}
+            onClick={function () {
+              handleToggleCalendar(cal.id);
+            }}
+            onKeyDown={function (evKey: KeyboardEvent) {
+              if (evKey.key === 'Enter' || evKey.key === ' ') {
+                evKey.preventDefault();
+                handleToggleCalendar(cal.id);
+              }
+            }}
+          >
+            <span
+              class="cal-toggle-dot"
+              style={
+                isHidden
+                  ? {
+                      borderColor: cal.color || '#38bdf8',
+                      backgroundColor: 'transparent',
+                    }
+                  : {
+                      borderColor: cal.color || '#38bdf8',
+                      backgroundColor: cal.color || '#38bdf8',
+                    }
+              }
+            />
+            <span class="cal-toggle-name">{cal.name}</span>
+          </div>
+        );
+      })}
+    </section>
+  ) : null;
+
   return (
     <div class={weekly ? 'cal-slide cal-weekly' : 'cal-slide'}>
       <div class="cal-backdrop" aria-hidden="true" />
@@ -1197,6 +1251,12 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
               <span class="cal-status-pill">Holidays · Local</span>
             ) : null}
           </div>
+          {phone && sources && (
+            <details class="cal-filters">
+              <summary>Filtry</summary>
+              {sources}
+            </details>
+          )}
         </header>
 
         {/* Main Split Body: Left Month Grid (~60%) + Right Selected Day Agenda & Calendar Toggles (~40%) */}
@@ -1385,56 +1445,7 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
               </div>
             </section>
 
-            {/* Separate Calendars Card (one calendar per row) */}
-            {calendars.length > 0 ? (
-              <section
-                class="cal-sources-card"
-                role="group"
-                aria-label="Pokaż lub ukryj kalendarze"
-              >
-                {calendars.map(function (cal) {
-                  var isHidden = Boolean(hiddenCals[cal.id]);
-                  return (
-                    <div
-                      key={cal.id}
-                      role="button"
-                      tabIndex={0}
-                      class={
-                        isHidden
-                          ? 'cal-toggle-row cal-toggle-row-off'
-                          : 'cal-toggle-row'
-                      }
-                      aria-pressed={!isHidden}
-                      onClick={function () {
-                        handleToggleCalendar(cal.id);
-                      }}
-                      onKeyDown={function (evKey: KeyboardEvent) {
-                        if (evKey.key === 'Enter' || evKey.key === ' ') {
-                          evKey.preventDefault();
-                          handleToggleCalendar(cal.id);
-                        }
-                      }}
-                    >
-                      <span
-                        class="cal-toggle-dot"
-                        style={
-                          isHidden
-                            ? {
-                                borderColor: cal.color || '#38bdf8',
-                                backgroundColor: 'transparent',
-                              }
-                            : {
-                                borderColor: cal.color || '#38bdf8',
-                                backgroundColor: cal.color || '#38bdf8',
-                              }
-                        }
-                      />
-                      <span class="cal-toggle-name">{cal.name}</span>
-                    </div>
-                  );
-                })}
-              </section>
-            ) : null}
+            {!phone && sources}
           </div>
         </div>
       </div>

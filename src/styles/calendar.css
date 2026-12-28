@@ -974,3 +974,16 @@
   .cal-slide .cal-period button { padding: 0 8px; }
   .cal-slide .cal-header-center { margin: 0; }
 }
+
+.cal-filters summary {
+  padding: 12px;
+  min-height: 44px;
+  border-radius: 14px;
+  background: var(--surface-ribbon);
+  color: var(--text-primary);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.cal-filters[open] { flex-basis: 100%; }
+.cal-filters .cal-toggle-row { min-height: 44px; }

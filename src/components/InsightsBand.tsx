@@ -65,16 +65,19 @@ export function InsightsBand(props: InsightsBandProps) {
     { label: 'Kierunek wiatru', value: weather.windDirection == null ? '—' : directions[Math.round(weather.windDirection / 45) % 8] },
     { label: 'Widoczność', value: weather.visibilityM == null ? '—' : locale(weather.visibilityM / 1000, 1) + ' km' },
     { label: 'Zachmurzenie', value: weather.cloudCover + '%' },
-    { label: 'Opady dziś', value: weather.precipSumMm == null ? '—' : locale(weather.precipSumMm, 1) + ' mm' },
+    { label: 'Opady dziś', alreadyShown: todayStat?.label === 'Deszcz', value: weather.precipSumMm == null ? '—' : locale(weather.precipSumMm, 1) + ' mm' },
   ];
 
   return (
     <div class="weather-overview">
       <div class="weather-local-forecast">
-      <section class="insights-band" aria-label="Prognoza pięciodniowa i warunki pogodowe">
+      <section class="insights-band" aria-label="Prognoza i warunki pogodowe">
         <div class="insights-card insights-forecast">
           <div class="insights-header">
-            <span class="insights-title">Prognoza na 5 dni</span>
+            <span class="insights-title">
+              <span class="forecast-five">Prognoza na 5 dni</span>
+              <span class="weather-phone-only">Kolejne dni</span>
+            </span>
             {weekOutlook ? <span class="insights-sub">{weekOutlook}</span> : null}
           </div>
 
@@ -111,7 +114,7 @@ export function InsightsBand(props: InsightsBandProps) {
                 : precipAmt || '\u00A0';
 
               return (
-                <div class="daily-col" key={day.date}>
+                <div class={idx === 0 ? 'daily-col daily-today' : 'daily-col'} key={day.date}>
                   <div class={idx === 0 ? 'daily-day daily-day-today' : 'daily-day'}>
                     {formatWeekdayFromISO(day.date, idx === 0)}
                   </div>
@@ -206,8 +209,18 @@ export function InsightsBand(props: InsightsBandProps) {
         </div>
       </section>
       <div class="local-weather-metrics" aria-label="Szczegóły pogody">
+        {showUV && dewVal !== null && (
+          <div class="local-weather-metric weather-phone-only">
+            <span>Punkt rosy</span><strong>{formatTemp(dewVal, props.units)}</strong>
+          </div>
+        )}
         {metrics.map(function (metric) {
-          return <div key={metric.label} class="local-weather-metric"><span>{metric.label}</span><strong>{metric.value}</strong></div>;
+          return (
+            <div key={metric.label} class={metric.alreadyShown ? 'local-weather-metric rain-repeated' : 'local-weather-metric'}>
+              <span>{metric.label}</span>
+              <strong>{metric.value}</strong>
+            </div>
+          );
         })}
       </div>
       </div>

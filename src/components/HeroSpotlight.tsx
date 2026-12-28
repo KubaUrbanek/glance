@@ -305,7 +305,11 @@ export function HeroSpotlight(props: HeroSpotlightProps) {
       ) : null}
 
       {weather && ribbonItems.length > 0 ? (
-        <div class="hourly-ribbon">
+        <div class="hourly-ribbon" role="region" tabIndex={0}
+          aria-label="Prognoza godzinowa na 24 godziny"
+          onKeyDown={e => {
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation();
+          }}>
           <div class="hourly-slots">
             {ribbonItems.map(function (item) {
               if (item.kind === 'sun') {
@@ -329,9 +333,9 @@ export function HeroSpotlight(props: HeroSpotlightProps) {
               var slotDesc = describeWMO(slot.weatherCode);
               return (
                 <div class="hourly-slot" key={item.key}>
-                  <div class="hourly-time">
+                  <time class="hourly-time" dateTime={slot.time}>
                     {formatHourlyLabel(slot.time, timeFormat)}
-                  </div>
+                  </time>
                   <div class="hourly-icon-wrap">
                     <WeatherIcon kind={slotDesc.kind} isDay={slot.isDay} size={30} />
                   </div>

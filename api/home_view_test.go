@@ -6,9 +6,9 @@ import (
 	"testing"
 )
 
-func TestHomeViewDoesNotAcceptControlFlags(t *testing.T) {
+func TestHomeViewDoesNotExposeTargets(t *testing.T) {
 	var snapshot homeSnapshot
-	raw := `{"tiles":[{"entity":"scene.test","label":"Test","room":"A","state":"unknown","match":"active","control":true,"targets":{"light.test":{}}}]}`
+	raw := `{"tiles":[{"entity":"scene.test","label":"Test","room":"A","state":"unknown","match":"active","targets":{"light.test":{}}}]}`
 	if err := json.Unmarshal([]byte(raw), &snapshot); err != nil {
 		t.Fatal(err)
 	}
@@ -17,7 +17,7 @@ func TestHomeViewDoesNotAcceptControlFlags(t *testing.T) {
 		t.Fatal("missing display fields")
 	}
 	body, err := json.Marshal(snapshot)
-	if err != nil || strings.Contains(string(body), "control") || strings.Contains(string(body), "light.test") {
+	if err != nil || strings.Contains(string(body), "light.test") {
 		t.Fatal("only display fields may pass through")
 	}
 }

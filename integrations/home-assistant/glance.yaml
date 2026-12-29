@@ -4,6 +4,7 @@ rest_command:
     url: "https://glance-psi-seven.vercel.app/api/home"
     method: POST
     headers:
+      X-Glance-Home: snapshot
       authorization: !secret glance_push_authorization
     content_type: "application/json"
     timeout: 10
@@ -34,9 +35,10 @@ rest_command:
         {% endif %}
         {% set ns.tiles = ns.tiles + [{
           "entity": entity.id,
-          "room": entity.get("room", ""),
+          "eligible": entity.get("control") is true and entity.id.startswith("light.") and members is none and states(entity.id) in ["on", "off"],
           "match": "unknown" if check.missing else ("inactive" if check.mismatch else "active"),
           "label": entity.label,
+          "room": entity.get("room", ""),
           "state": states(entity.id),
           "unit": state_attr(entity.id, "unit_of_measurement") | default("", true)
         }] %}
@@ -53,13 +55,25 @@ automation:
       - trigger: time_pattern
         minutes: "/1"
     variables:
-      # Keep your private entity list here. Optional room is a display name.
-      # Only supply targets after checking every member and attribute of the scene.
+      # Preserve the existing private list. Only include targets for fully audited scenes.
       shared_entities: []
     conditions:
       - condition: template
-        value_template: "{{ shared_entities | length > 0 }}"
+        value_template: "{{ shared_entities | count > 0 }}"
     actions:
       - action: rest_command.glance_push
         data:
           entities: "{{ shared_entities }}"
+        response_variable: receipt
+      - if:
+          - condition: template
+            value_template: >-
+              {{ receipt.status == 200 and receipt.content is mapping
+                 and receipt.content.get('pending') is true
+                 and is_state('script.glance_claim_light_command', 'off') }}
+        then:
+          - action: script.glance_claim_light_command
+          - delay: "00:00:03"
+          - action: rest_command.glance_push
+            data:
+              entities: "{{ shared_entities }}"

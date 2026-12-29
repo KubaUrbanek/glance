@@ -1,0 +1,61 @@
+.home-dashboard {
+  height:100%; overflow:auto; padding:32px 72px 40px 32px;
+  color:#f7f7ff; background:radial-gradient(ellipse at 12% 0%,#21213e,transparent 65%),
+    radial-gradient(ellipse at 100% 100%,#10343f,transparent 60%),#0c0d19;
+}
+.home-wrap {max-width:1280px;margin:auto;overflow-wrap:anywhere}
+.home-header,.home-dashboard h2,.home-info,.home-action {display:flex;align-items:center}
+.home-header {justify-content:space-between;flex-wrap:wrap;margin-bottom:20px}
+.home-header h1 {font-size:36px;margin:0;letter-spacing:-1px}
+.home-header span,.home-dashboard h2 small {font-size:14px;font-weight:500;color:#d9daee}
+.home-header span:before {content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:#ffc97d;margin-right:8px}
+.home-header .fresh:before {background:#75efcc;box-shadow:0 0 12px #75efcc80}
+.home-sections,.home-tiles {display:grid;grid-gap:14px;align-items:start}
+.home-sections {grid-template-columns:repeat(auto-fit,minmax(min(100%,355px),1fr))}
+.home-sections section {padding:16px;border:1px solid #ffffff21;border-radius:23px;background:linear-gradient(125deg,#26274bcd,#321e48a6);min-width:0}
+.home-sections section:nth-child(even) {background:linear-gradient(125deg,#18364bc9,#212343bb)}
+.home-sections section.home-scenes {grid-column:1/-1;background:transparent;border:0;padding:0 0 6px}
+.home-dashboard h2 {font-size:20px;margin:0 0 14px}
+.home-dashboard h2 svg {margin-right:8px;color:#b4bef9;flex:none}
+.home-dashboard h2 small {margin-left:auto;padding-left:8px;white-space:nowrap}
+.home-tiles {grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));grid-gap:10px}
+.home-card {border:1px solid #ffffff1a;border-radius:17px;background:#ffffff0c;min-width:0;padding:12px}
+.home-scenes .home-card {background:linear-gradient(115deg,#30365d,#352356)}
+.home-card.lit {background:linear-gradient(115deg,#553933,#392542)}
+.home-scenes .lit {background:linear-gradient(115deg,#175056,#20335e)}
+.home-dashboard button,.home-dashboard input,.home-link {color:inherit;font:inherit;border:0;cursor:pointer;min-height:48px;border-radius:13px}
+.home-info {width:100%;text-align:left;background:none;padding:0}
+.home-info span {background:#ffffff15;border-radius:14px;display:flex;padding:10px;margin-right:11px;color:#ced4ff}
+.home-scenes .home-info span {background:#4859b6;color:white}
+.lit .home-info span {background:#ffcd72;color:#453009;box-shadow:0 0 22px #ffbb4933}
+.home-scenes .lit span {background:#86eed7;color:#133632}
+.home-info div {flex:1;min-width:0;color:#ebeafc;font-size:16px}
+.home-info strong {display:block;margin-top:4px;font-size:20px;color:white}
+.home-info>svg {flex:none;margin-left:4px}
+.home-info[aria-expanded=true]>svg {transform:rotate(180deg)}
+.home-card small,.home-feedback {display:block;color:#dddff6;line-height:1.45;margin-top:9px}
+.home-feedback:not(:empty) {padding:10px 0}
+.home-dashboard .home-action,.home-dashboard input,.home-link {padding:10px 14px;background:#ffffff17}
+.home-dashboard input {max-width:100%;margin-bottom:12px}
+.home-dashboard input::placeholder {color:#d7daf2}
+.home-dashboard .home-action {margin-top:12px;width:100%;justify-content:center;font-weight:600;background:#cee0ff;color:#121f3c}
+.home-action:disabled {opacity:.65;cursor:default}
+.home-action i {background:#546485;border-radius:24px;padding:3px;width:48px;margin-left:auto}
+.home-action i:before {content:'';display:block;width:22px;height:22px;border-radius:50%;background:white}
+.home-action[aria-checked=true] i {background:#006552}
+.home-action[aria-checked=true] i:before {margin-left:auto}
+.home-link {display:inline-block;text-decoration:none;margin-top:20px}
+@media(max-width:850px){
+  .home-sections {grid-template-columns:repeat(auto-fit,minmax(min(100%,295px),1fr))}
+  .home-sections section {padding:12px}
+}
+@media(max-height:480px){
+  .home-header {margin-bottom:8px}
+  .home-header h1 {font-size:26px}
+}
+@media (max-width:680px), (max-width:1000px) and (max-height:540px) {
+  .dashboard-root main.home-dashboard {
+    height:calc(100% - 72px - env(safe-area-inset-bottom));
+    padding-bottom:14px;
+  }
+}

@@ -21,6 +21,8 @@ type homeTile struct {
 	Label  string `json:"label"`
 	State  string `json:"state"`
 	Unit   string `json:"unit,omitempty"`
+	Room   string `json:"room,omitempty"`
+	Match  string `json:"match,omitempty"`
 }
 
 type homeSnapshot struct {
@@ -30,7 +32,7 @@ type homeSnapshot struct {
 
 const homeSnapshotKey = "glance:home:snapshot:v1"
 
-var homeEntityID = regexp.MustCompile(`^(sensor|binary_sensor|light|switch|fan|climate|vacuum|cover)\.[a-z0-9_]+$`)
+var homeEntityID = regexp.MustCompile(`^(scene|sensor|binary_sensor|light|switch|fan|climate|vacuum|cover)\.[a-z0-9_]+$`)
 var homeClient = &http.Client{
 	Timeout: 5 * time.Second,
 	CheckRedirect: func(*http.Request, []*http.Request) error {
@@ -144,7 +146,8 @@ func writeHomeSnapshot(w http.ResponseWriter, r *http.Request) {
 	seen := make(map[string]bool, len(snapshot.Tiles))
 	for _, tile := range snapshot.Tiles {
 		if !homeEntityID.MatchString(tile.Entity) || seen[tile.Entity] ||
-			len(tile.Label) == 0 || len(tile.Label) > 160 || len(tile.State) > 80 || len(tile.Unit) > 24 {
+			len(tile.Label) == 0 || len(tile.Label) > 160 || len(tile.State) > 80 || len(tile.Unit) > 24 || len(tile.Room) > 160 ||
+			(tile.Match != "" && tile.Match != "unknown" && tile.Match != "active" && tile.Match != "inactive") {
 			auth.WriteJSONError(w, http.StatusBadRequest, "Nieprawidłowe dane urządzenia")
 			return
 		}

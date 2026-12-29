@@ -2,11 +2,38 @@ import { useEffect, useState, useRef } from 'preact/hooks';
 
 import './home.css';
 
-type Tile = { entity: string; label: string; state: string; unit?: string; room?: string; control?: boolean; match?: string };
+const inks = {black: 'Czarny', cyan: 'Cyjan', magenta: 'Magenta', yellow: 'Żółty'};
+type Channel = keyof typeof inks;
+type Tile = {
+  door?: boolean; current?: number; target?: number; temperatureUnit?: string;
+  ink?: Partial<Record<Channel, number>>;
+  entity: string; label: string; state: string; unit?: string; room?: string; control?: boolean; match?: string };
+
+function Readings({tile, online}: {tile: Tile; online: boolean}) {
+  const available = online && !!tile.state && !['unknown','unavailable'].includes(tile.state);
+  const temperature = (n?: number) => available && typeof n === 'number' && Number.isFinite(n)
+    && ['°C','°F'].includes(tile.temperatureUnit || '') ? String(n).replace('.', ',') + ' ' + tile.temperatureUnit : 'Brak danych';
+  if (tile.entity.startsWith('climate.')) return <div class="home-temps">
+    <div>Teraz<b>{temperature(tile.current)}</b></div>
+    <div>Nastawa<b>{temperature(tile.target)}</b></div>
+  </div>;
+  if (!tile.ink) return null;
+  return <div class="home-ink">{(Object.keys(inks) as Channel[]).map(channel => {
+    const level = tile.ink?.[channel];
+    const valid = online && typeof level === 'number' && level >= 0 && level <= 100;
+    return <div key={channel}>{inks[channel]}
+      <i aria-hidden="true"><i class={channel} style={{width: valid ? level + '%' : '0'}} /></i>
+      <b>{valid ? String(level).replace('.', ',') + '%' : 'Brak danych'}</b>
+    </div>;
+  })}</div>;
+}
 
 function group(t: Tile) {
+  if (t.ink) return 'Drukarka';
+  if (t.door) return 'Drzwi';
   switch (t.entity.split('.')[0]) {
     case 'scene': return 'Sceny';
+    case 'climate': return 'Termostaty';
     case 'light': return 'Oświetlenie';
     case 'sensor': case 'binary_sensor': return 'Czujniki';
     default: return 'Urządzenia';
@@ -15,6 +42,7 @@ function group(t: Tile) {
 
 function Icon({kind}: {kind: string}) {
   const shapes: Record<string,string> = {
+    printer: 'M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1',
     scene: 'M10 3Q10 12 2 13Q10 14 10 22Q11 14 19 13Q11 12 10 3ZM19 2v6m-3-3h6',
     light: 'M9 18h6M10 21h4M9 15C9 12 6 12 6 8a6 6 0 1 1 12 0c0 4-3 4-3 7Z',
     temp: 'M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0Zm2 2v2M17 6h3m-3 4h2',
@@ -37,6 +65,7 @@ interface HomeData {
 }
 
 var stateLabels: { [key: string]: string } = {
+  heat: 'Tryb grzania', cool: 'Tryb chłodzenia', printing: 'Drukowanie', standby: 'Czuwanie',
   on: 'Włączone', off: 'Wyłączone', open: 'Otwarte', closed: 'Zamknięte',
   locked: 'Zamknięty', unlocked: 'Otwarty', unavailable: 'Niedostępne',
   unknown: 'Brak danych', cleaning: 'Sprząta', docked: 'W stacji',
@@ -210,18 +239,22 @@ export function HomeDashboard(props: { isActive: boolean; onUnauthorized: () => 
             const match = online && t.state !== 'unavailable' ? t.match : undefined;
             const value = !online ? 'Stan nieznany' : scene ?
               match === 'active' ? 'Aktywna' : match === 'inactive' ? 'Nieaktywna' : 'Stan nieznany' :
-              Object.prototype.hasOwnProperty.call(stateLabels, t.state) ? stateLabels[t.state] : !t.state ? 'Stan nieznany' : (t.unit ? t.state.replace('.', ',') + ' ' + t.unit : t.state);
+              !t.state || ['unknown','unavailable'].includes(t.state) ? 'Niedostępne' :
+              t.door && (on || t.state === 'off') ? (on ? 'Otwarte' : 'Zamknięte') :
+              t.ink && t.state === 'idle' ? 'Bezczynna' :
+              Object.prototype.hasOwnProperty.call(stateLabels, t.state) ? stateLabels[t.state] : (t.unit ? t.state.replace('.', ',') + ' ' + t.unit : t.state);
             const active = online && (scene ? match === 'active' : on);
             const light = t.entity.startsWith('light.');
             return <article class={'home-card' + (active ? ' lit' : '')} key={t.entity}>
               <button class="home-info" aria-expanded={detail === t.entity}
                 onClick={() => expand(detail === t.entity ? '' : t.entity)}>
-                <span><Icon kind={t.unit?.startsWith('°') ? 'temp' : t.entity.split('.')[0]} /></span>
+                <span><Icon kind={t.door ? 'room' : t.ink ? 'printer' : t.entity.startsWith('climate.') || t.unit?.startsWith('°') ? 'temp' : t.entity.split('.')[0]} /></span>
                 <div>{t.label}<strong>{value}</strong></div>
                 <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
                   <path d="M4 7l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" />
                 </svg>
               </button>
+              <Readings tile={t} online={online} />
               {scene && activation(t.state) && <small>{activation(t.state)}</small>}
               {(scene || light) && (t.control ?
                 <button class="home-action" disabled={!online || busy || (light && !['on','off'].includes(t.state)) || t.state === 'unavailable'}

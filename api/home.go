@@ -16,15 +16,27 @@ import (
 	"glance/auth"
 )
 
+type homeInk struct {
+	Black   *float64 `json:"black,omitempty"`
+	Cyan    *float64 `json:"cyan,omitempty"`
+	Magenta *float64 `json:"magenta,omitempty"`
+	Yellow  *float64 `json:"yellow,omitempty"`
+}
+
 type homeTile struct {
-	Entity   string `json:"entity"`
-	Label    string `json:"label"`
-	Room     string `json:"room,omitempty"`
-	State    string `json:"state"`
-	Match    string `json:"match,omitempty"`
-	Eligible bool   `json:"eligible,omitempty"`
-	Control  bool   `json:"control,omitempty"`
-	Unit     string `json:"unit,omitempty"`
+	Door            bool     `json:"door,omitempty"`
+	Current         *float64 `json:"current,omitempty"`
+	Target          *float64 `json:"target,omitempty"`
+	TemperatureUnit string   `json:"temperatureUnit,omitempty"`
+	Ink             *homeInk `json:"ink,omitempty"`
+	Entity          string   `json:"entity"`
+	Label           string   `json:"label"`
+	Room            string   `json:"room,omitempty"`
+	State           string   `json:"state"`
+	Match           string   `json:"match,omitempty"`
+	Eligible        bool     `json:"eligible,omitempty"`
+	Control         bool     `json:"control,omitempty"`
+	Unit            string   `json:"unit,omitempty"`
 }
 
 type homeSnapshot struct {
@@ -159,7 +171,15 @@ func writeHomeSnapshot(w http.ResponseWriter, r *http.Request) {
 	}
 	seen := make(map[string]bool, len(snapshot.Tiles))
 	for i, tile := range snapshot.Tiles {
-		snapshot.Tiles[i].Control = false
+		view := &snapshot.Tiles[i]
+		view.Control = false
+		view.Door = tile.Door && strings.HasPrefix(tile.Entity, "binary_sensor.")
+		if !strings.HasPrefix(tile.Entity, "sensor.") {
+			view.Ink = nil
+		}
+		if !strings.HasPrefix(tile.Entity, "climate.") || (tile.TemperatureUnit != "°C" && tile.TemperatureUnit != "°F") {
+			view.Current, view.Target, view.TemperatureUnit = nil, nil, ""
+		}
 		if !strings.HasPrefix(tile.Entity, "scene.") || (tile.Match != "active" && tile.Match != "inactive") {
 			snapshot.Tiles[i].Match = ""
 		}

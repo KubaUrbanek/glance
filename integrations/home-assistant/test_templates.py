@@ -66,3 +66,20 @@ attrs.clear()
 assert status() == 'unknown'
 members.append('switch.mock')
 assert status() == 'unknown'
+
+# Only explicitly selected ink sensors, never their IDs or arbitrary attributes.
+devices = [
+    dict(id='binary_sensor.mock', label='Contact'),
+    dict(id='climate.mock', label='Test', temperatureUnit='°C'),
+    dict(id='sensor.mock', label='Printer', ink=dict(black='sensor.k', cyan='sensor.c', yellow='sensor.y')),
+]
+values = {'sensor.k': '0', 'sensor.c': '101', 'sensor.y': 'unavailable'}
+fields = {'current_temperature': 20.5, 'temperature': 22, 'device_class': 'door', 'unit_of_measurement': '%'}
+payload = push.render(entities=devices + [devices[-1], dict(id="sensor.k", label="Duplicate")], states=lambda name: values.get(name, 'on'),
+                      state_attr=lambda name, field: fields.get(field),
+                      is_number=lambda value: isinstance(value, (int, float)))
+door, climate, printer = json.loads(payload)['tiles']
+assert door['door'] and not climate['door']
+assert climate['current'] == 20.5 and climate['target'] == 22
+assert printer['ink'] == {'black': 0} and 'sensor.k' not in payload
+assert all(not item['eligible'] for item in (door, climate, printer))

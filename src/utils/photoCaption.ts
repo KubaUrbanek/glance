@@ -1,3 +1,4 @@
+import { nearbyPlace } from './nearbyPlace';
 import type { PhotoItem } from '../types';
 
 export type Caption = Pick<PhotoItem, 'takenDate' | 'location'>;
@@ -17,13 +18,15 @@ export async function readCaption(blob: Blob): Promise<Caption> {
   try {
     const { parse } = await import('exifr');
     const tags = await parse(blob, {
-      gps: false, reviveValues: false, exif: { pick: ['DateTimeOriginal'] },
+      gps: true, reviveValues: false, exif: { pick: ['DateTimeOriginal'] },
       iptc: { pick: ['City'] }, xmp: true,
     });
     const city = typeof tags?.City === 'string' ? tags.City.trim() : '';
     return {
       takenDate: originalDay(tags?.DateTimeOriginal),
-      location: city && city.length <= 100 ? city : undefined,
+      location: city && city.length <= 100 && !/\d/.test(city)
+        ? city
+        : await nearbyPlace(tags || {}),
     };
   } catch {
     return {};

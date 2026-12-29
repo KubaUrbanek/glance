@@ -1,3 +1,4 @@
+import { photoPlaces } from './scripts/photoPlaces';
 import { defineConfig, type Plugin } from 'vite';
 import legacy from '@vitejs/plugin-legacy';
 
@@ -23,6 +24,7 @@ function safari12ClassicHtml(): Plugin {
 
 export default defineConfig({
   plugins: [
+    photoPlaces(),
     legacy({
       targets: ['ios_saf >= 12', 'safari >= 12'],
     }),

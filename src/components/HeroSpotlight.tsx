@@ -15,7 +15,6 @@ import {
 import {
   describeWMO,
   formatTemp,
-  formatTempDeltaYesterday,
 } from '../utils/weather';
 import { WeatherIcon } from './WeatherIcon';
 
@@ -179,32 +178,6 @@ function SunEventIcon(props: { kind: 'sunrise' | 'sunset'; size?: number }) {
   );
 }
 
-function getRainHeadsUp(
-  weather: CityWeather | undefined,
-  timeFormat: TimeFormat
-): string | null {
-  if (!weather) return null;
-  if (weather.rainNowcast) {
-    return weather.rainNowcast;
-  }
-  var desc = describeWMO(weather.weatherCode);
-  if (desc.kind === 'storm') {
-    return 'Trwa burza';
-  }
-  var next3 = weather.hourly ? weather.hourly.slice(0, 3) : [];
-  for (var i = 0; i < next3.length; i++) {
-    if (next3[i].precipProb >= 60) {
-      return (
-        'Deszcz ' +
-        String(next3[i].precipProb) +
-        '% o ' +
-        formatHourlyLabel(next3[i].time, timeFormat)
-      );
-    }
-  }
-  return null;
-}
-
 export function HeroSpotlight(props: HeroSpotlightProps) {
   var city = props.city;
   var weather = props.weather;
@@ -219,16 +192,11 @@ export function HeroSpotlight(props: HeroSpotlightProps) {
     ? buildHourlyRibbonItems(hourly, weather.sunrise, weather.sunset, clock)
     : [];
 
-  var rainHeadsUp = getRainHeadsUp(weather, timeFormat);
-  var deltaText = weather
-    ? formatTempDeltaYesterday(weather.tempDeltaYesterdayC, units)
-    : null;
-
-  var nextHours = hourly.slice(0, 6);
-  var upcomingTemps = nextHours.map(function (slot) { return slot.tempC; });
-  var upcomingRain = nextHours.map(function (slot) { return slot.precipProb; });
-  var maxRain = Math.max.apply(null, upcomingRain);
-  var firstRain = nextHours.filter(function (slot) { return slot.precipProb >= 50; })[0];
+  const firstRain = hourly.find(slot => slot.precipProb >= 50);
+  const peak = Math.max(...hourly.map(slot => slot.precipProb));
+  const precipitation = weather?.rainNowcast || (desc?.kind === 'storm' ? 'Trwa burza' :
+    firstRain ? 'Możliwe opady o ' + formatHourlyLabel(firstRain.time, timeFormat) + ' · ' + firstRain.precipProb + '%' :
+    'Szansa opadów do ' + peak + '%');
 
   return (
     <section class="hero">
@@ -247,9 +215,6 @@ export function HeroSpotlight(props: HeroSpotlightProps) {
               {city.name}
               {city.region ? ', ' + city.region : ''}
             </span>
-            {rainHeadsUp ? (
-              <span class="headsup-pill headsup-rain">{rainHeadsUp}</span>
-            ) : null}
           </div>
 
           <div class="hero-clock-row">
@@ -294,12 +259,6 @@ export function HeroSpotlight(props: HeroSpotlightProps) {
                 <span class="hero-meta-item">
                   Min. {formatTemp(weather.lowC, units)}
                 </span>
-                {deltaText ? (
-                  <span>
-                    <span class="hero-meta-sep">·</span>
-                    <span class="hero-meta-item">{deltaText}</span>
-                  </span>
-                ) : null}
               </div>
             </div>
           ) : (
@@ -308,61 +267,58 @@ export function HeroSpotlight(props: HeroSpotlightProps) {
         </div>
       </div>
 
-      {nextHours.length > 0 ? (
-        <aside class="weather-next-hours" aria-label="Prognoza na najbliższe godziny">
-          <strong>Najbliższe {nextHours.length} godz.</strong>
-          <span>{formatTemp(Math.min.apply(null, upcomingTemps), units)} do {formatTemp(Math.max.apply(null, upcomingTemps), units)}</span>
-          <span>Szansa opadów do {maxRain}%</span>
-          {firstRain ? <span>Możliwe opady od {formatHourlyLabel(firstRain.time, timeFormat)}</span> : null}
-        </aside>
-      ) : null}
-
       {weather && ribbonItems.length > 0 ? (
-        <div class="hourly-ribbon" role="region" tabIndex={0}
-          aria-label="Prognoza godzinowa na 24 godziny"
-          onKeyDown={e => {
-            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation();
-          }}>
-          <div class="hourly-slots">
-            {ribbonItems.map(function (item) {
-              if (item.kind === 'sun') {
-                return (
-                  <div class="hourly-slot hourly-slot-sun" key={item.key}>
-                    <div class="hourly-time hourly-time-sun">
-                      {formatClockHHMM(item.timeHHMM, timeFormat)}
+        <div class="weather-hours">
+          <div class="weather-next-hours">
+            <strong>Najbliższe {hourly.length} godz.</strong>
+            <span>{precipitation}</span>
+          </div>
+          <div class="hourly-ribbon" role="region" tabIndex={0}
+            aria-label={'Prognoza godzinowa · ' + hourly.length + ' godz.'}
+            onKeyDown={e => {
+              if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation();
+            }}>
+            <div class="hourly-slots">
+              {ribbonItems.map(function (item) {
+                if (item.kind === 'sun') {
+                  return (
+                    <div class="hourly-slot hourly-slot-sun" key={item.key}>
+                      <div class="hourly-time hourly-time-sun">
+                        {formatClockHHMM(item.timeHHMM, timeFormat)}
+                      </div>
+                      <div class="hourly-icon-wrap">
+                        <SunEventIcon kind={item.event} size={30} />
+                      </div>
+                      <div class="hourly-temp-row">
+                        <span class="hourly-sun-label">
+                          {item.event === 'sunrise' ? 'Wschód' : 'Zachód'}
+                        </span>
+                      </div>
                     </div>
+                  );
+                }
+                var slot = item.slot;
+                var slotDesc = describeWMO(slot.weatherCode);
+                return (
+                  <div class="hourly-slot" key={item.key}>
+                    <time class="hourly-time" dateTime={slot.time}>
+                      {formatHourlyLabel(slot.time, timeFormat)}
+                    </time>
                     <div class="hourly-icon-wrap">
-                      <SunEventIcon kind={item.event} size={30} />
+                      <WeatherIcon kind={slotDesc.kind} isDay={slot.isDay} size={30} />
                     </div>
                     <div class="hourly-temp-row">
-                      <span class="hourly-sun-label">
-                        {item.event === 'sunrise' ? 'Wschód' : 'Zachód'}
-                      </span>
+                      <span class="hourly-temp">{formatTemp(slot.tempC, units)}</span>
+                      {slot.precipProb >= 15 ? (
+                        <span class="hourly-precip">
+                          {String(slot.precipProb) + '%'}
+                        </span>
+                      ) : null}
                     </div>
                   </div>
                 );
-              }
-              var slot = item.slot;
-              var slotDesc = describeWMO(slot.weatherCode);
-              return (
-                <div class="hourly-slot" key={item.key}>
-                  <time class="hourly-time" dateTime={slot.time}>
-                    {formatHourlyLabel(slot.time, timeFormat)}
-                  </time>
-                  <div class="hourly-icon-wrap">
-                    <WeatherIcon kind={slotDesc.kind} isDay={slot.isDay} size={30} />
-                  </div>
-                  <div class="hourly-temp-row">
-                    <span class="hourly-temp">{formatTemp(slot.tempC, units)}</span>
-                    {slot.precipProb >= 15 ? (
-                      <span class="hourly-precip">
-                        {String(slot.precipProb) + '%'}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-              );
-            })}
+              })}
+            </div>
           </div>
         </div>
       ) : null}

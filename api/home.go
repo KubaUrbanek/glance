@@ -19,6 +19,7 @@ import (
 type homeTile struct {
 	Entity   string `json:"entity"`
 	Label    string `json:"label"`
+	Room     string `json:"room,omitempty"`
 	State    string `json:"state"`
 	Match    string `json:"match,omitempty"`
 	Eligible bool   `json:"eligible,omitempty"`
@@ -163,7 +164,7 @@ func writeHomeSnapshot(w http.ResponseWriter, r *http.Request) {
 			snapshot.Tiles[i].Match = ""
 		}
 		if !homeEntityID.MatchString(tile.Entity) || seen[tile.Entity] ||
-			len(tile.Label) == 0 || len(tile.Label) > 160 || len(tile.State) > 80 || len(tile.Unit) > 24 {
+			len(tile.Label) == 0 || len(tile.Label) > 160 || len(tile.State) > 80 || len(tile.Unit) > 24 || len(tile.Room) > 160 {
 			auth.WriteJSONError(w, http.StatusBadRequest, "Nieprawidłowe dane urządzenia")
 			return
 		}

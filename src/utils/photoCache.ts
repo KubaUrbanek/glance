@@ -1,3 +1,19 @@
+import { readCaption, type Caption } from './photoCaption';
+
+// The same blob backs both the visible image and its lazy, in-memory caption.
+const entries = new Map<string, { blob: Blob; caption?: Promise<Caption> }>();
+
+export function photoCaption(url: string) {
+  const entry = entries.get(url);
+  if (!entry) return Promise.resolve<Caption>({});
+  return entry.caption ??= readCaption(entry.blob);
+}
+
+function release(url: string) {
+  entries.delete(url);
+  URL.revokeObjectURL(url);
+}
+
 const history = new Map<string, string>();
 // The visible QNAP frame has one image. Retain up to five earlier images.
 const maxShown = 6;
@@ -14,7 +30,7 @@ function remember(source: string, url: string) {
     const oldest = history.entries().next().value;
     if (oldest) {
       history.delete(oldest[0]);
-      URL.revokeObjectURL(oldest[1]);
+      release(oldest[1]);
     }
   }
 }
@@ -37,8 +53,9 @@ export async function loadPhoto(source: string, signal: AbortSignal, prepare = f
   if (current) return current;
 
   const url = URL.createObjectURL(blob);
+  entries.set(url, { blob });
   if (prepare) {
-    if (prefill) URL.revokeObjectURL(prefill.url);
+    if (prefill) release(prefill.url);
     prefill = { source, url };
   } else {
     remember(source, url);
@@ -47,8 +64,8 @@ export async function loadPhoto(source: string, signal: AbortSignal, prepare = f
 }
 
 export function clearPhotoCache() {
-  history.forEach(function (url) { URL.revokeObjectURL(url); });
+  history.forEach(function (url) { release(url); });
   history.clear();
-  if (prefill) URL.revokeObjectURL(prefill.url);
+  if (prefill) release(prefill.url);
   prefill = undefined;
 }

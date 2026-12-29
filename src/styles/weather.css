@@ -1135,27 +1135,56 @@
 .weather-local-forecast .daily-grid { margin-top: 2px; }
 
 .airly-panel {
-  width: 280px;
-  max-width: 100%;
-  justify-self: center;
-  text-align: center;
+  min-width: 0;
+  width: 100%;
+  border-radius: 20px;
+  background: var(--surface-ribbon);
+  box-shadow: 0 8px 24px var(--card-shadow);
+  container-type: inline-size;
+  scroll-margin-bottom: 76px;
+  scroll-margin-bottom: calc(76px + env(safe-area-inset-bottom));
 }
+
+.airly-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 14px;
+}
+
+.airly-heading h2 { margin: 0; }
+.airly-heading a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-left: 8px;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.airly-heading a svg { margin-left: 4px; }
+.theme-day .airly-panel { background: rgba(248, 252, 255, .86); }
 
 .airly-panel iframe {
   display: block;
-  width: 280px;
-  max-width: 100%;
-  height: 380px;
+  width: 100%;
+  height: 452px;
   border: 0;
-  border-radius: 12px;
-  background-color: var(--surface-ribbon);
+  border-radius: 12px 12px 20px 20px;
+  background: white;
 }
 
-.airly-panel a {
-  display: inline-block;
-  color: var(--text-primary);
-  font-size: 13px;
-  padding: 8px 0;
+/* Airly wraps the measurement rows inside its own document. Reserve the
+   two-row height on older Safari and allow for a third row on narrow phones. */
+@media (max-width: 305px) {
+  .airly-panel iframe { height: 560px; }
+}
+@container (max-width: 269px) {
+  .airly-panel iframe { height: 560px; }
+}
+@container (min-width: 350px) {
+  .airly-panel iframe { height: 382px; }
 }
 
 .theme-day .weather-overview .insights-card,

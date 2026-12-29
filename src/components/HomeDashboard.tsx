@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'preact/hooks';
 
 import './home.css';
 
-type Tile = { entity: string; label: string; state: string; unit?: string; control?: boolean; match?: string };
+type Tile = { entity: string; label: string; state: string; unit?: string; room?: string; control?: boolean; match?: string };
 
 function group(t: Tile) {
   switch (t.entity.split('.')[0]) {
@@ -11,6 +11,17 @@ function group(t: Tile) {
     case 'sensor': case 'binary_sensor': return 'Czujniki';
     default: return 'Urządzenia';
   }
+}
+
+function Icon({kind}: {kind: string}) {
+  const shapes: Record<string,string> = {
+    scene: 'M10 3Q10 12 2 13Q10 14 10 22Q11 14 19 13Q11 12 10 3ZM19 2v6m-3-3h6',
+    light: 'M9 18h6M10 21h4M9 15C9 12 6 12 6 8a6 6 0 1 1 12 0c0 4-3 4-3 7Z',
+    temp: 'M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0Zm2 2v2M17 6h3m-3 4h2',
+    room: 'M3 21h18M6 21V4l12-2v19M14 12h.1',
+    sensor: 'M3 12h5l3-8 3 16 3-8h4',
+  };
+  return <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={shapes[kind] || shapes.sensor}/></svg>;
 }
 
 function activation(state: string) {
@@ -160,35 +171,52 @@ export function HomeDashboard(props: { isActive: boolean; onUnauthorized: () => 
     };
   }, [props.isActive, props.onUnauthorized, busy]);
 
+  const sections: {title: string; items: Tile[]; scene: boolean; room: boolean}[] = [];
+  const ordered = tiles.filter(t => group(t) === 'Sceny').concat(tiles.filter(t => group(t) !== 'Sceny'));
+  for (const tile of ordered) {
+    const scene = group(tile) === 'Sceny';
+    const room = !scene && !!tile.room?.trim();
+    const title = room ? tile.room!.trim() : group(tile);
+    let section = sections.find(s => s.title === title && s.room === room);
+    if (!section) {
+      section = {title, items: [], room, scene};
+      sections.push(section);
+    }
+    section.items.push(tile);
+  }
+
   return (
     <main class="home-dashboard">
+      <div class="home-wrap">
       <header class="home-header">
         <h1>Dom</h1>
-        <span>{online ? 'Odczyt · ' + new Date(stamp).toLocaleTimeString('pl-PL') :
+        <span class={online ? 'fresh' : ''}>{online ? 'Odczyt · ' + new Date(stamp).toLocaleTimeString('pl-PL') :
           failed ? 'Brak połączenia' : !data ? 'Wczytywanie…' : 'Brak aktualnych danych'}</span>
       </header>
-      {online && tiles.some(t => t.control) && <input type="password" ref={key} autoComplete="off"
+      {!tiles.length && <p role="status">{failed ? 'Sprawdź połączenie. Ponowię próbę automatycznie.' :
+        data?.status === 'setup' ? 'Czekam na pierwszy odczyt z Home Assistant.' : data ? 'Dane urządzeń są chwilowo niedostępne.' : ''}</p>}
+      {online && tiles.some(t => t.control && ['light','scene'].includes(t.entity.split('.')[0])) && <input type="password" ref={key} autoComplete="off"
         placeholder="Klucz sterowania" aria-label="Klucz sterowania" />}
       <div role="status" class="home-feedback">{message}</div>
-      <div class="home-sections">{['Sceny', 'Oświetlenie', 'Czujniki', 'Urządzenia'].map(title => {
-        const items = tiles.filter(t => group(t) === title);
-        const scene = title === 'Sceny';
-        if (!items.length && !scene) return null;
-        return <section key={title} aria-label={title}>
-          <h2>{title}</h2>
-          {!items.length && <p class="home-status">Brak scen w odczycie Home Assistant.</p>}
+      <div class="home-sections">{sections.map(({title, items, scene, room}) => {
+        const lights = items.filter(t => t.entity.startsWith('light.'));
+        return <section key={(room ? 'room:' : 'type:') + title} aria-label={title} class={scene ? 'home-scenes' : ''}>
+          <h2>{room && <Icon kind="room" />}{title}
+            {online && lights.length > 0 && lights.every(t => ['on','off'].includes(t.state)) &&
+              <small>Włączone · {lights.filter(t => t.state === 'on').length} z {lights.length}</small>}
+          </h2>
           <div class="home-tiles">{items.map(t => {
             const on = t.state === 'on';
             const match = online && t.state !== 'unavailable' ? t.match : undefined;
             const value = !online ? 'Stan nieznany' : scene ?
               match === 'active' ? 'Aktywna' : match === 'inactive' ? 'Nieaktywna' : 'Stan nieznany' :
-              stateLabels[t.state] || (t.unit ? t.state.replace('.', ',') + ' ' + t.unit : t.state);
+              Object.prototype.hasOwnProperty.call(stateLabels, t.state) ? stateLabels[t.state] : !t.state ? 'Stan nieznany' : (t.unit ? t.state.replace('.', ',') + ' ' + t.unit : t.state);
             const active = online && (scene ? match === 'active' : on);
-            const light = title === 'Oświetlenie';
+            const light = t.entity.startsWith('light.');
             return <article class={'home-card' + (active ? ' lit' : '')} key={t.entity}>
               <button class="home-info" aria-expanded={detail === t.entity}
                 onClick={() => expand(detail === t.entity ? '' : t.entity)}>
-                <span aria-hidden="true">{scene ? '✦' : light ? on && online ? '☀' : '○' : active ? '●' : '◇'}</span>
+                <span><Icon kind={t.unit?.startsWith('°') ? 'temp' : t.entity.split('.')[0]} /></span>
                 <div>{t.label}<strong>{value}</strong></div>
                 <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
                   <path d="M4 7l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" />
@@ -196,16 +224,16 @@ export function HomeDashboard(props: { isActive: boolean; onUnauthorized: () => 
               </button>
               {scene && activation(t.state) && <small>{activation(t.state)}</small>}
               {(scene || light) && (t.control ?
-                <button class="home-action" disabled={!online || busy}
+                <button class="home-action" disabled={!online || busy || (light && !['on','off'].includes(t.state)) || t.state === 'unavailable'}
                   aria-label={(scene ? 'Uruchom ' : on ? 'Wyłącz ' : 'Włącz ') + t.label}
-                  role={scene ? undefined : 'switch'} aria-checked={scene ? undefined : on}
+                  role={scene || !online || !['on','off'].includes(t.state) ? undefined : 'switch'} aria-checked={scene || !online || !['on','off'].includes(t.state) ? undefined : on}
                   onClick={() => send(t, scene ? 'run' : on ? 'off' : 'on')}>
-                  {scene ? 'Uruchom' : on ? 'Wyłącz' : 'Włącz'}
-                  {light && online && <i aria-hidden="true" />}
+                  {scene ? 'Uruchom' : !online || !['on','off'].includes(t.state) ? 'Niedostępne' : on ? 'Wyłącz' : 'Włącz'}
+                  {light && online && ['on','off'].includes(t.state) && <i aria-hidden="true" />}
                 </button> : <small>Tylko podgląd</small>)}
               {detail === t.entity && <small>
                 {scene && <>Stan wynika z ustawień świateł. Godzina oznacza ostatnie uruchomienie.<br /></>}
-                {t.entity} · {stamp && new Date(stamp).toLocaleString('pl-PL')}
+                Odczyt · {stamp && new Date(stamp).toLocaleString('pl-PL')}
               </small>}
             </article>;
           })}</div>
@@ -216,6 +244,7 @@ export function HomeDashboard(props: { isActive: boolean; onUnauthorized: () => 
           Otwórz panel Home Assistant
         </a>
       ) : null}
+      </div>
     </main>
   );
 }

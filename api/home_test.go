@@ -69,7 +69,7 @@ func TestHomeControl(t *testing.T) {
 		b, _ := io.ReadAll(w.Result().Body)
 		return string(b)
 	}
-	const payload = `{"tiles":[{"entity":"light.group","label":"Group","state":"off","control":true},{"entity":"light.mock","eligible":true,"label":"Test","state":"off"},{"entity":"scene.mock","eligible":true,"label":"Scene","state":"unknown"}]}`
+	const payload = `{"tiles":[{"entity":"light.group","room":"A","label":"Group","state":"off","control":true},{"entity":"light.mock","eligible":true,"label":"Test","state":"off"},{"entity":"scene.mock","eligible":true,"label":"Scene","state":"unknown"}]}`
 	request("", push, payload, false, "", 204)
 	hint := func(want string) {
 		t.Helper()
@@ -80,6 +80,9 @@ func TestHomeControl(t *testing.T) {
 	hint(`{"pending":false}`)
 	var snap homeSnapshot
 	json.Unmarshal([]byte(store[homeSnapshotKey]), &snap)
+	if len(snap.Tiles) != 3 || snap.Tiles[0].Control || snap.Tiles[0].Room != "A" {
+		t.Fatal("push must preserve room and strip injected controls")
+	}
 	body := func(id, action string, stamp time.Time) string {
 		b, _ := json.Marshal(homeAction{id, action, stamp})
 		return string(b)
@@ -107,6 +110,9 @@ func TestHomeControl(t *testing.T) {
 	}
 	hint(`{"pending":false}`)
 	json.Unmarshal([]byte(store[homeSnapshotKey]), &snap)
+	if len(snap.Tiles) != 3 || snap.Tiles[0].Control || snap.Tiles[0].Room != "A" {
+		t.Fatal("push must preserve room and strip injected controls")
+	}
 	request("control", control, body("scene.mock", "run", snap.UpdatedAt), true, origin, 202)
 	t.Setenv("GLANCE_HOME_ALLOWED", "")
 	if request("claim", claim, "", false, "", 200) != "{}" {

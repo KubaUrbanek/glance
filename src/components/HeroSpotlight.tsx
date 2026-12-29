@@ -213,6 +213,7 @@ export function HeroSpotlight(props: HeroSpotlightProps) {
   var timeFormat = props.timeFormat;
 
   var desc = weather ? describeWMO(weather.weatherCode) : null;
+  const temperature = weather ? formatTemp(weather.tempC, units) : '';
   var hourly = weather ? weather.hourly.slice(0, 24) : [];
   var ribbonItems = weather
     ? buildHourlyRibbonItems(hourly, weather.sunrise, weather.sunset, clock)
@@ -266,9 +267,21 @@ export function HeroSpotlight(props: HeroSpotlightProps) {
             <div class="hero-weather-block">
               <div class="hero-weather-main">
                 <WeatherIcon kind={desc.kind} isDay={weather.isDay} size={74} />
-                <span class="hero-temp">{formatTemp(weather.tempC, units)}</span>
+                <span class="hero-temp">
+                  {temperature.slice(0, -1)}<span class="hero-degree">°<span class="weather-phone-only hero-unit">{units}</span></span>
+                </span>
               </div>
               <div class="hero-condition">{desc.label}</div>
+              <div class="weather-phone-only hero-today">
+                <div>
+                  <span>Odczuwalna</span>
+                  <strong>{formatTemp(weather.feelsLikeC, units)}{units}</strong>
+                </div>
+                <div>
+                  <span>Dziś min / maks.</span>
+                  <strong>{formatTemp(weather.lowC, units)} / {formatTemp(weather.highC, units)}{units}</strong>
+                </div>
+              </div>
               <div class="hero-meta-row">
                 <span class="hero-meta-item">
                   Odczuwalna {formatTemp(weather.feelsLikeC, units)}
@@ -305,7 +318,11 @@ export function HeroSpotlight(props: HeroSpotlightProps) {
       ) : null}
 
       {weather && ribbonItems.length > 0 ? (
-        <div class="hourly-ribbon">
+        <div class="hourly-ribbon" role="region" tabIndex={0}
+          aria-label="Prognoza godzinowa na 24 godziny"
+          onKeyDown={e => {
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation();
+          }}>
           <div class="hourly-slots">
             {ribbonItems.map(function (item) {
               if (item.kind === 'sun') {
@@ -329,9 +346,9 @@ export function HeroSpotlight(props: HeroSpotlightProps) {
               var slotDesc = describeWMO(slot.weatherCode);
               return (
                 <div class="hourly-slot" key={item.key}>
-                  <div class="hourly-time">
+                  <time class="hourly-time" dateTime={slot.time}>
                     {formatHourlyLabel(slot.time, timeFormat)}
-                  </div>
+                  </time>
                   <div class="hourly-icon-wrap">
                     <WeatherIcon kind={slotDesc.kind} isDay={slot.isDay} size={30} />
                   </div>

@@ -138,11 +138,15 @@ func TestParseNewsFeedFormats(t *testing.T) {
 }
 
 func TestNewsHandlerReadsConfiguredFeeds(t *testing.T) {
+	t.Setenv("NEWS_YOUTUBE_CHANNELS", "")
 	origClient := newsHTTPClient
 	newsHTTPClient = &http.Client{
 		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 			if ua := r.Header.Get("User-Agent"); !strings.HasPrefix(ua, "glance-dashboard/") {
 				t.Errorf("expected glance User-Agent, got %q", ua)
+			}
+			if r.URL.Host == "www.youtube.com" {
+				return newsTestResponse(403, ""), nil
 			}
 			switch r.URL.String() {
 			case "https://news.ycombinator.com/rss":
@@ -181,8 +185,8 @@ func TestNewsHandlerReadsConfiguredFeeds(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("invalid json: %v", err)
 	}
-	if !resp.Configured || len(resp.Feeds) != 4 {
-		t.Fatalf("expected 4 feeds in env order, got %+v", resp)
+	if !resp.Configured || len(resp.Feeds) != 5 || len(resp.Feeds[4].Items) != 3 || resp.Feeds[4].Name != "YouTube · wybór redakcyjny" {
+		t.Fatalf("expected 4 RSS feeds and YouTube fallback, got %+v", resp)
 	}
 	names := []string{resp.Feeds[0].Name, resp.Feeds[1].Name, resp.Feeds[2].Name, resp.Feeds[3].Name}
 	if strings.Join(names, "|") != "Hacker News|Sunnyvale|DW 中文|Down" {
@@ -198,6 +202,7 @@ func TestNewsHandlerReadsConfiguredFeeds(t *testing.T) {
 }
 
 func TestNewsHandlerUnconfigured(t *testing.T) {
+	t.Setenv("NEWS_YOUTUBE_CHANNELS", "off")
 	t.Setenv("GLANCE_PASSCODE", "")
 	t.Setenv("VERCEL", "")
 	t.Setenv("NEWS_FEEDS", "")
@@ -253,5 +258,34 @@ func TestCachedNewsBacksOffAfterFailure(t *testing.T) {
 	}
 	if v, _ := cachedNews("k", time.Minute, false, failing); v != "fresh" || calls != 3 {
 		t.Fatalf("expected back-off to serve stale value without fetching, calls=%d v=%v", calls, v)
+	}
+}
+
+func TestYouTubeRecommendations(t *testing.T) {
+	orig := newsHTTPClient
+	resetNewsCache()
+	defer func() { newsHTTPClient = orig; resetNewsCache() }()
+	newsHTTPClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path == "/feeds/videos.xml" {
+			body := "<feed><title>Channel</title>"
+			for _, id := range []string{"a", "b", "b", "c", "d", "e", "f", "g"} {
+				title := map[string]string{"f": "Claude Code music", "g": "Vacation"}[id]
+				if title == "" {
+					title = "Building AI agents"
+				}
+				body += "<entry><title>" + title + "</title><link rel=\"alternate\" href=\"https://www.youtube.com/watch?v=" + strings.Repeat(id, 11) + "\"/></entry>"
+			}
+			return newsTestResponse(200, body+"</feed>"), nil
+		}
+		id := r.URL.Query().Get("v")
+		duration := map[string]string{"a": "PT5M", "b": "PT10M4S", "c": "PT2M", "d": "PT30M", "e": ""}[id[:1]]
+		if id[0] > 'e' {
+			t.Errorf("unexpected metadata request %s", id)
+		}
+		return newsTestResponse(200, `<meta itemprop="duration" content="`+duration+`">`), nil
+	})}
+	feed := youtubeNewsFeed("UCsBjURrPoezykLs9EqgamOA", false)
+	if len(feed.Items) != 2 || feed.Items[0].Source != "Channel · 10:04" || feed.Items[1].Source != "Channel · 5:00" {
+		t.Fatalf("%+v", feed)
 	}
 }

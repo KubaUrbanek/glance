@@ -33,4 +33,6 @@ Wstaw właściwe tajne adresy bezpośrednio w Vercel i ponów wdrożenie. Dostę
 
 ## YouTube w wiadomościach
 
-`NEWS_YOUTUBE_CHANNELS=default` dodaje kolumnę z krótkimi, sprawdzonymi filmami oraz dopasowanymi nowościami z publicznych kanałów Fireship i Anthropic. Możesz wpisać zamiast tego do czterech identyfikatorów kanału YouTube (zaczynających się od `UC`), oddzielonych przecinkiem. Publiczne kanały Atom podają tytuły i daty, więc długość nowości może być różna. Wybór źródeł RSS w `NEWS_FEEDS` działa niezależnie.
+Domyślnie po kanałach RSS pojawia się YouTube (Fireship i Anthropic). Z publicznych kanałów Atom wybieramy do ośmiu najnowszych pasujących tytułów. Czas odczytujemy z metadanych HTML strony filmu. Pokazujemy linki do materiałów od 4 do 15 minut, zaczynając od najbliższych 10 minutom. Jeśli żaden film się nie kwalifikuje lub YouTube blokuje dostęp, domyślna lista pokazuje osobno oznaczony wybór redakcyjny z datami publikacji. To trzy ręcznie wybrane linki w api/news.go, bez deklaracji czasu trwania. Nie potrzeba klucza API ani konta.
+
+`NEWS_YOUTUBE_CHANNELS=off` wyłącza YouTube. Pusta wartość i `default` włączają domyślne kanały. Możesz też podać do czterech identyfikatorów kanału YouTube (zaczynających się od `UC`), oddzielonych przecinkiem. Własne kanały nie korzystają z listy zapasowej. `NEWS_FEEDS` działa niezależnie.

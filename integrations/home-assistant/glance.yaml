@@ -43,6 +43,7 @@ rest_command:
           ),
           "match": "unknown" if check.missing else ("inactive" if check.mismatch else "active"),
           "label": entity.label,
+          "room": entity.get("room", ""),
           "state": states(entity.id),
           "unit": state_attr(entity.id, "unit_of_measurement") | default("", true)
         }] %}

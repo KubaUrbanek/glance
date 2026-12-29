@@ -41,6 +41,8 @@ self.addEventListener('activate', function (event) {
         })
       );
     }).then(function () {
+      return caches.open(API_CACHE).then(function (cache) { return cache.delete("/api/home", {ignoreSearch:true}); });
+    }).then(function () {
       return self.clients.claim();
     })
   );
@@ -61,8 +63,8 @@ self.addEventListener('fetch', function (event) {
 
   /* Never cache /api/auth, /api/summary, private /api/calendar, or private /api/photos responses */
   if (
+    url.indexOf(apiPrefix + "home") === 0 ||
     url.indexOf(apiPrefix + 'auth') === 0 ||
-    url.indexOf(apiPrefix + 'home') === 0 ||
     url.indexOf(apiPrefix + 'calendar') === 0 ||
     url.indexOf(apiPrefix + 'photos') === 0 ||
     url.indexOf(apiPrefix + 'summary') === 0

@@ -1393,7 +1393,6 @@ function DashboardShell(props: DashboardShellProps) {
           <PhotosDashboard
             isActive={activeSlide === PHOTOS_SLIDE && !ambientVisible}
             slideIntervalSeconds={photoSlideIntervalSec}
-            clock={homeClock}
             paused={photosPaused}
             onTogglePause={() => setPhotosPaused(paused => !paused)}
             isRefreshing={isRefreshing}

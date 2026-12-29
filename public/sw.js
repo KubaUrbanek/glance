@@ -1,5 +1,5 @@
 /* Minimal Safari 12-safe Service Worker (ES5) */
-var CACHE_NAME = 'glance-shell-v6';
+var CACHE_NAME = 'glance-shell-v7';
 var API_CACHE = 'glance-api-v6';
 
 function isLocalDevHost() {
@@ -22,7 +22,7 @@ self.addEventListener('install', function (event) {
   }
   event.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
-      return cache.addAll(['/', '/manifest.webmanifest']);
+      return cache.addAll(['/', new Request('/manifest.webmanifest', { cache: 'reload' })]);
     }).then(function () {
       return self.skipWaiting();
     })
@@ -92,10 +92,11 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  /* Network-first for HTML navigation */
-  if (req.mode === 'navigate') {
+  /* Installed apps must see updated manifest settings even with a warm cache. */
+  var isManifest = url === self.location.origin + '/manifest.webmanifest';
+  if (req.mode === 'navigate' || isManifest) {
     event.respondWith(
-      fetch(req).then(function (resp) {
+      fetch(isManifest ? new Request(req, { cache: 'no-cache' }) : req).then(function (resp) {
         if (resp && resp.status === 200) {
           var clone = resp.clone();
           event.waitUntil(
@@ -106,6 +107,7 @@ self.addEventListener('fetch', function (event) {
         }
         return resp;
       }).catch(function () {
+        if (isManifest) return caches.match(req);
         return caches.match('/').then(function (cachedRoot) {
           return cachedRoot || caches.match(req);
         });
@@ -117,8 +119,7 @@ self.addEventListener('fetch', function (event) {
   /* Only cache hashed production /assets/ and /icons/ */
   var isCacheableStatic =
     url.indexOf(self.location.origin + '/assets/') === 0 ||
-    url.indexOf(self.location.origin + '/icons/') === 0 ||
-    url.indexOf(self.location.origin + '/manifest.webmanifest') === 0;
+    url.indexOf(self.location.origin + '/icons/') === 0;
 
   if (!isCacheableStatic) {
     return;

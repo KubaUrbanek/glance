@@ -31,11 +31,12 @@ async def main():
         calls.append("light")
 
     control = packages["control"]["script"]["glance_claim_light_command"]
+    control["sequence"][0]["variables"]["approved_light"] = "light.mock"
     receiver = Script(hass, cv.SCRIPT_SCHEMA(control["sequence"]), "receiver", "script")
 
     async def run(call):
         await receiver.async_run(
-            {"lights": ["light.mock"], "scenes": {}}, context=Context()
+            {}, context=Context()
         )
 
     hass.services.async_register(

@@ -130,7 +130,7 @@ func readHomeSnapshot(w http.ResponseWriter, r *http.Request) {
 			json.Unmarshal([]byte(encoded), &snapshot) == nil &&
 			fresh(snapshot) {
 			for i, t := range snapshot.Tiles {
-				snapshot.Tiles[i].Control = t.Eligible && allowed(t.Entity) && t.State != "unavailable" && (strings.HasPrefix(t.Entity, "scene.") || t.State == "on" || t.State == "off")
+				snapshot.Tiles[i].Control = t.Eligible && allowed(t.Entity) && (t.State == "on" || t.State == "off")
 			}
 			result.Status, result.homeSnapshot = "online", snapshot
 		}
@@ -217,19 +217,15 @@ func allowed(id string) bool {
 	}
 	control, claim := os.Getenv("GLANCE_HOME_CONTROL_KEY"), os.Getenv("GLANCE_HOME_CLAIM_KEY")
 	push := os.Getenv("GLANCE_HA_PUSH_KEY")
-	if len(control) < 32 || len(claim) < 32 || len(push) < 32 || control == claim || control == push || claim == push || !auth.IsRequired() || auth.IsMisconfigured() || !homeEntityID.MatchString(id) || !(strings.HasPrefix(id, "light.") || strings.HasPrefix(id, "scene.")) {
+	if len(control) < 32 || len(claim) < 32 || len(push) < 32 || control == claim || control == push || claim == push || !auth.IsRequired() || auth.IsMisconfigured() || !homeEntityID.MatchString(id) || !strings.HasPrefix(id, "light.") {
 		return false
 	}
-	for _, item := range strings.Split(os.Getenv("GLANCE_HOME_ALLOWED"), ",") {
-		if id == strings.TrimSpace(item) {
-			return true
-		}
-	}
-	return false
+	// A list, whitespace or an unset binding must fail closed.
+	return id == os.Getenv("GLANCE_HOME_ALLOWED")
 }
 
 func validAction(a homeAction) bool {
-	return allowed(a.Entity) && ((strings.HasPrefix(a.Entity, "light.") && (a.Action == "on" || a.Action == "off")) || (strings.HasPrefix(a.Entity, "scene.") && a.Action == "run"))
+	return allowed(a.Entity) && (a.Action == "on" || a.Action == "off")
 }
 
 func homeBearer(r *http.Request, key string) bool {
@@ -260,7 +256,7 @@ func controlHome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, t := range snap.Tiles {
-		if !t.Eligible || t.Entity != a.Entity || t.State == "unavailable" || !(a.Action == "run" || a.Action == "on" && t.State == "off" || a.Action == "off" && t.State == "on") {
+		if !t.Eligible || t.Entity != a.Entity || t.State == "unavailable" || !(a.Action == "on" && t.State == "off" || a.Action == "off" && t.State == "on") {
 			continue
 		}
 		// At most one intent per entity per snapshot, even after the consumer claims it.
@@ -287,7 +283,7 @@ func claimHome(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(403)
 		return
 	}
-	if !homeBearer(r, "GLANCE_HOME_CLAIM_KEY") {
+	if !allowed(os.Getenv("GLANCE_HOME_ALLOWED")) || !homeBearer(r, "GLANCE_HOME_CLAIM_KEY") {
 		w.WriteHeader(403)
 		return
 	}
@@ -303,5 +299,17 @@ func claimHome(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, "{}")
 		return
 	}
-	json.NewEncoder(w).Encode(a)
+	// The push preceding a claim may have withdrawn permission or changed state.
+	raw, err = homeStore(r, "GET", homeSnapshotKey)
+	var current homeSnapshot
+	if err == nil && json.Unmarshal(raw, &encoded) == nil && json.Unmarshal([]byte(encoded), &current) == nil &&
+		fresh(current) && current.UpdatedAt.After(a.Snapshot) {
+		for _, t := range current.Tiles {
+			if t.Eligible && t.Entity == a.Entity && (a.Action == "on" && t.State == "off" || a.Action == "off" && t.State == "on") {
+				json.NewEncoder(w).Encode(a)
+				return
+			}
+		}
+	}
+	io.WriteString(w, "{}")
 }

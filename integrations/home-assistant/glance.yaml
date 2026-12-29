@@ -11,18 +11,16 @@ rest_command:
     payload: >-
       {% set ns = namespace(tiles=[]) %}
       {% for entity in entities %}
-        {% set check = namespace(missing=false, mismatch=false, safe=true) %}
+        {% set check = namespace(missing=false, mismatch=false) %}
         {% set targets = entity.get("targets", {}) %}
         {% set members = state_attr(entity.id, "entity_id") %}
         {% if targets is not mapping or not targets or not members or members | sort != targets | list | sort or states(entity.id) == "unavailable" %}
           {% set check.missing = true %}
-          {% set check.safe = false %}
         {% else %}
           {% for member, expected in targets.items() %}
             {% if not member.startswith("light.") or state_attr(member, "entity_id") is not none
                   or states(member) not in ["on", "off"] or expected is not mapping or expected.get("state") not in ["on", "off"] %}
               {% set check.missing = true %}
-              {% set check.safe = false %}
             {% else %}
               {% for field, goal in expected.items() %}
                 {% set actual = states(member) if field == "state" else state_attr(member, field) %}
@@ -37,10 +35,7 @@ rest_command:
         {% endif %}
         {% set ns.tiles = ns.tiles + [{
           "entity": entity.id,
-          "eligible": entity.get("control") is true and (
-            (entity.id.startswith("light.") and members is none and states(entity.id) in ["on", "off"])
-            or (entity.id.startswith("scene.") and check.safe)
-          ),
+          "eligible": entity.get("control") is true and entity.id.startswith("light.") and members is none and states(entity.id) in ["on", "off"],
           "match": "unknown" if check.missing else ("inactive" if check.mismatch else "active"),
           "label": entity.label,
           "room": entity.get("room", ""),

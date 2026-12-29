@@ -13,7 +13,7 @@ import (
 
 func TestHomeControl(t *testing.T) {
 	control, claim, push := strings.Repeat("c", 32), strings.Repeat("a", 32), strings.Repeat("p", 32)
-	for k, v := range map[string]string{"GLANCE_HOME_CONTROL_KEY": control, "GLANCE_HOME_CLAIM_KEY": claim, "GLANCE_HA_PUSH_KEY": push, "GLANCE_HOME_ALLOWED": "light.mock,scene.mock,switch.mock,light.group", "GLANCE_PASSCODE": "1234", "GLANCE_SESSION_SECRET": strings.Repeat("s", 40), "KV_REST_API_TOKEN": "mock"} {
+	for k, v := range map[string]string{"GLANCE_HOME_CONTROL_KEY": control, "GLANCE_HOME_CLAIM_KEY": claim, "GLANCE_HA_PUSH_KEY": push, "GLANCE_HOME_ALLOWED": "light.mock", "GLANCE_PASSCODE": "1234", "GLANCE_SESSION_SECRET": strings.Repeat("s", 40), "KV_REST_API_TOKEN": "mock"} {
 		t.Setenv(k, v)
 	}
 	store := map[string]string{}
@@ -89,7 +89,7 @@ func TestHomeControl(t *testing.T) {
 	}
 	good := body("light.mock", "on", snap.UpdatedAt)
 	const origin = "https://example.org"
-	request("control", control, body("light.group", "on", snap.UpdatedAt), true, origin, 409)
+	request("control", control, body("light.group", "on", snap.UpdatedAt), true, origin, 400)
 	request("control", control, good, false, origin, 401)
 	request("control", push, good, true, origin, 403)
 	request("control", control, good, true, "https://other.example", 403)
@@ -113,9 +113,16 @@ func TestHomeControl(t *testing.T) {
 	if len(snap.Tiles) != 3 || snap.Tiles[0].Control || snap.Tiles[0].Room != "A" {
 		t.Fatal("push must preserve room and strip injected controls")
 	}
-	request("control", control, body("scene.mock", "run", snap.UpdatedAt), true, origin, 202)
-	t.Setenv("GLANCE_HOME_ALLOWED", "")
+	request("control", control, body("scene.mock", "run", snap.UpdatedAt), true, origin, 400)
+	request("control", control, body("light.mock", "on", snap.UpdatedAt), true, origin, 202)
+	request("snapshot", push, strings.Replace(payload, "true,\"label", "false,\"label", 1), false, "", 200)
 	if request("claim", claim, "", false, "", 200) != "{}" {
-		t.Fatal("revoked scene")
+		t.Fatal("revoked light")
+	}
+	for _, id := range []string{"", "light.mock,light.other", "scene.mock", "switch.mock"} {
+		t.Setenv("GLANCE_HOME_ALLOWED", id)
+		if allowed(id) || allowed("light.mock") {
+			t.Fatal("unsafe allowlist")
+		}
 	}
 }

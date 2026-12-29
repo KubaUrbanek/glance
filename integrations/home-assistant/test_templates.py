@@ -27,7 +27,7 @@ for status_code, content, ready, expected in [
     result = gate.render(receipt=dict(status=status_code, content=content),
                          is_state=lambda *_: ready).strip()
     assert result == str(expected)
-run = env.from_string(choices[-1]['conditions'])
+assert len(choices) == 2
 lamp = 'light.mock'
 scene = 'scene.mock'
 targets = {lamp: {'state': 'on', 'brightness': 50}}
@@ -47,17 +47,17 @@ def status():
     return tile()['match']
 
 
-def permitted():
-    return run.render(target_id=scene, intent='run', lights=[lamp],
-                      scenes={scene: [lamp]}, **ctx).strip() == 'True'
-
-
-assert status() == 'active' and permitted()
-assert not tile()['eligible'] and tile(True)['eligible']
+assert status() == 'active'
+assert not tile()['eligible'] and not tile(True)['eligible']
+for choice, intent in zip(choices, ['on', 'off']):
+    for target in [lamp, 'light.other', scene, 'switch.mock']:
+        result = env.from_string(choice['conditions']).render(
+            target_id=target, approved_light=lamp, intent=intent, is_state=lambda *_: True, **ctx)
+        assert result.strip() == str(target == lamp)
 attrs['entity_id'] = ['light.nested']
-assert status() == 'unknown' and not permitted() and not tile(True)['eligible']
+assert status() == 'unknown' and not tile(True)['eligible']
 assert env.from_string(choices[0]['conditions']).render(
-    target_id=lamp, lights=[lamp], intent='on', is_state=lambda *_: True, **ctx
+    target_id=lamp, approved_light=lamp, intent='on', is_state=lambda *_: True, **ctx
 ).strip() == 'False'
 del attrs['entity_id']
 attrs['brightness'] = 51
@@ -65,4 +65,4 @@ assert status() == 'inactive'
 attrs.clear()
 assert status() == 'unknown'
 members.append('switch.mock')
-assert status() == 'unknown' and not permitted()
+assert status() == 'unknown'

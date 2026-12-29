@@ -59,3 +59,12 @@
     padding-bottom:14px;
   }
 }
+.home-temps,.home-ink {margin-top:14px;padding-top:12px;border-top:1px solid #ffffff22;color:#e2e5fa;font-size:14px}
+.home-temps {display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));grid-gap:10px}
+.home-temps b {display:block;color:white;font-size:18px;margin-top:4px}
+.home-ink div {display:grid;grid-template-columns:58px 1fr auto;align-items:center;grid-gap:8px;min-height:29px}
+.home-ink i {display:block;height:8px;background:#ffffff22;border-radius:6px}
+.home-ink .black {background:#13141a;box-shadow:inset 0 0 0 1px #ffffff77}
+.home-ink .cyan {background:#54dcff}
+.home-ink .magenta {background:#ff74c3}
+.home-ink .yellow {background:#ffdb65}

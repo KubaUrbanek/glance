@@ -9,8 +9,16 @@ rest_command:
     content_type: "application/json"
     timeout: 10
     payload: >-
-      {% set ns = namespace(tiles=[]) %}
-      {% for entity in entities %}
+      {% set ns = namespace(tiles=[], ink_ids=[]) %}
+      {% for printer in entities if printer.id.startswith("sensor.") and printer.get("ink") is mapping %}
+        {% for channel in ["black", "cyan", "magenta", "yellow"] %}
+          {% set source = printer.ink.get(channel) %}
+          {% if source is string and source.startswith("sensor.") and source != printer.id %}
+            {% set ns.ink_ids = ns.ink_ids + [source] %}
+          {% endif %}
+        {% endfor %}
+      {% endfor %}
+      {% for entity in entities | unique(attribute="id") if entity.id not in ns.ink_ids %}
         {% set check = namespace(missing=false, mismatch=false) %}
         {% set targets = entity.get("targets", {}) %}
         {% set members = state_attr(entity.id, "entity_id") %}
@@ -33,7 +41,26 @@ rest_command:
             {% endif %}
           {% endfor %}
         {% endif %}
+        {% set climate = entity.id.startswith("climate.") and states(entity.id) not in ["unknown", "unavailable"] %}
+        {% set ink = namespace(values=none) %}
+        {% if entity.id.startswith("sensor.") and entity.get("ink") is mapping %}
+          {% set ink.values = {} %}
+          {% for channel in ["black", "cyan", "magenta", "yellow"] %}
+            {% set source = entity.ink.get(channel) %}
+            {% if source is string and source.startswith("sensor.") and state_attr(source, "unit_of_measurement") == "%" %}
+              {% set level = states(source) | float(none) %}
+              {% if level is not none and 0 <= level <= 100 %}
+                {% set ink.values = dict(ink.values, **{channel: level}) %}
+              {% endif %}
+            {% endif %}
+          {% endfor %}
+        {% endif %}
         {% set ns.tiles = ns.tiles + [{
+          "door": entity.id.startswith("binary_sensor.") and (state_attr(entity.id, "device_class") == "door" or entity.get("door") is true),
+          "current": state_attr(entity.id, "current_temperature") | float(none) if climate and is_number(state_attr(entity.id, "current_temperature")) else none,
+          "target": state_attr(entity.id, "temperature") | float(none) if climate and is_number(state_attr(entity.id, "temperature")) else none,
+          "temperatureUnit": entity.get("temperatureUnit", ""),
+          "ink": ink.values,
           "entity": entity.id,
           "eligible": entity.get("control") is true and entity.id.startswith("light.") and members is none and states(entity.id) in ["on", "off"],
           "match": "unknown" if check.missing else ("inactive" if check.mismatch else "active"),

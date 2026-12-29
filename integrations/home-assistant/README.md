@@ -47,3 +47,23 @@ The scene timestamp only indicates activation. Existing snapshots remain readabl
 Run `python check_idle.py` in a Home Assistant Core 2026.12.3 environment.
 It executes 1440 idle cycles and a single queued action in the HA script engine
 with in-memory services only. No HTTP endpoints or physical devices are called.
+
+## Read-only device details
+
+Keep the existing authenticated push and automation interval. To use these
+fields, merge just the payload template into the private glance_push command.
+Keep the existing entity list, with no control flag. No claim package or
+additional credentials are needed. In HA Developer Tools → States verify:
+
+- For a binary_sensor with device_class door, on means open. Set door: true
+  only for a verified door contact if the class is absent.
+- For each climate entry set temperatureUnit to the actual HA display unit
+  (°C or °F). current_temperature and temperature are read independently.
+- Choose one printer status sensor from one integration. Add an ink mapping
+  on this entry with black, cyan, magenta and yellow keys, each pointing to
+  the corresponding verified percentage sensor ID. Omit missing channels.
+  Leave out alternate printer status entities from other integrations.
+  The sender suppresses separate tiles for the selected ink sensor IDs.
+- Other approved sensors, switches and lights use their existing id, label
+  and optional room. Keep the list within 24 tiles and check the rendered
+  payload locally before reloading. Do not commit private IDs or state data.

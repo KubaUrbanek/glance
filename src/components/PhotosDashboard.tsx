@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type {
   PhotoItem,
-  PhotoLocationsResponse,
   PhotosResponse,
 } from '../types';
-import { clearPhotoCache, findCachedPhoto, loadPhoto } from '../utils/photoCache';
+import { photoCaption, clearPhotoCache, findCachedPhoto, loadPhoto } from '../utils/photoCache';
 import { buildCollageDeck } from '../utils/collage';
 import type { CollageFrame } from '../utils/collage';
 import { getDemoPhotosResponse, isPhotosDemoMode } from '../data/demoPhotos';
-import type { CityClockInfo } from '../utils/time';
+import { formatPhotoDate, type Caption } from '../utils/photoCaption';
 
 var DEFAULT_PHOTO_INTERVAL_SEC = 15;
 var CROSSFADE_MS = 950;
@@ -16,7 +15,6 @@ var CROSSFADE_MS = 950;
 interface PhotosDashboardProps {
   isActive: boolean;
   slideIntervalSeconds?: number;
-  clock: CityClockInfo;
   paused: boolean;
   onTogglePause: () => void;
   isRefreshing: boolean;
@@ -26,7 +24,6 @@ interface PhotosDashboardProps {
 
 function PhotoFrameView(props: {
   frame: CollageFrame;
-  locations: { [id: string]: string };
   active: boolean;
   outgoing?: boolean;
   pending?: boolean;
@@ -56,58 +53,32 @@ function PhotoFrameView(props: {
     };
   }, [source, props.active, props.outgoing, props.pending]);
 
+  const [caption, setCaption] = useState<{ url: string; data: Caption } | null>(null);
+  const url = findCachedPhoto(source) || (image && image.source === source ? image.url : '');
+  useEffect(() => {
+    if (!url || !props.active || props.outgoing || document.hidden) return;
+    let cancelled = false;
+    photoCaption(url).then(data => {
+      if (!cancelled) setCaption({ url, data });
+    });
+    return () => { cancelled = true; };
+  }, [url, props.active, props.outgoing]);
+
   if (!props.active) return null;
-  if (!isQnap) return props.outgoing ? null : renderCollageFrame(props.frame, props.locations);
-  var url = findCachedPhoto(source) || (image && image.source === source ? image.url : '');
+  if (!isQnap) return props.outgoing ? null : renderCollageFrame(props.frame);
   if (!url) return failed ? <p class="photos-frame-status" role="status">Zdjęcie jest niedostępne.</p> : null;
   return renderCollageFrame({
     ...props.frame,
-    items: [{ ...item, fullUrl: url, tileUrl: url }],
-  }, props.locations);
-}
-
-function formatRelativePhotoDate(item: PhotoItem): string {
-  var ms = 0;
-  if (typeof item.takenAt === 'number' && isFinite(item.takenAt) && item.takenAt > 0) {
-    ms = item.takenAt < 1e12 ? item.takenAt * 1000 : item.takenAt;
-  } else if (item.takenDate) {
-    var parsed = Date.parse(item.takenDate);
-    if (!isNaN(parsed)) {
-      ms = parsed;
-    }
-  }
-  if (ms <= 0) {
-    return item.takenDate || '';
-  }
-
-  var now = new Date();
-  var todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  var taken = new Date(ms);
-  var takenMidnight = new Date(taken.getFullYear(), taken.getMonth(), taken.getDate()).getTime();
-  var days = Math.floor((todayMidnight - takenMidnight) / 86400000);
-
-  if (days <= 0) return 'Today';
-  if (days === 1) return 'Yesterday';
-  if (days < 14) return String(days) + ' days ago';
-  if (days < 45) {
-    var weeks = Math.round(days / 7);
-    return weeks === 1 ? '1 week ago' : String(weeks) + ' weeks ago';
-  }
-  if (days < 350) {
-    var months = Math.max(1, Math.round(days / 30.4375));
-    return months === 1 ? '1 month ago' : String(months) + ' months ago';
-  }
-  var years = Math.max(1, Math.round(days / 365.25));
-  return years === 1 ? '1 year ago' : String(years) + ' years ago';
+    items: [{ ...item, ...(caption?.url === url ? caption.data : {}), fullUrl: url, tileUrl: url }],
+  });
 }
 
 function renderPhotoMeta(
   item: PhotoItem,
-  locationsById: { [id: string]: string },
   isSingle: boolean
 ) {
-  var loc = item.location || locationsById[item.id] || '';
-  var date = formatRelativePhotoDate(item);
+  var loc = item.location || '';
+  var date = formatPhotoDate(item);
   if (!loc && !date) {
     return null;
   }
@@ -133,8 +104,7 @@ function renderPhotoMeta(
 }
 
 function renderCollageFrame(
-  frame: CollageFrame,
-  locationsById: { [id: string]: string }
+  frame: CollageFrame
 ) {
   var items = frame.items;
 
@@ -148,7 +118,7 @@ function renderCollageFrame(
           draggable={false}
           referrerPolicy="no-referrer"
         />
-        {renderPhotoMeta(items[0], locationsById, true)}
+        {renderPhotoMeta(items[0], true)}
       </div>
     );
   }
@@ -171,7 +141,7 @@ function renderCollageFrame(
           draggable={false}
           referrerPolicy="no-referrer"
         />
-        {renderPhotoMeta(items[0], locationsById, true)}
+        {renderPhotoMeta(items[0], true)}
       </div>
     );
   }
@@ -187,7 +157,7 @@ function renderCollageFrame(
             draggable={false}
             referrerPolicy="no-referrer"
           />
-          {renderPhotoMeta(items[0], locationsById, false)}
+          {renderPhotoMeta(items[0], false)}
         </div>
         <div class="collage-tile collage-tile-half collage-tile-last">
           <img
@@ -197,7 +167,7 @@ function renderCollageFrame(
             draggable={false}
             referrerPolicy="no-referrer"
           />
-          {renderPhotoMeta(items[1], locationsById, false)}
+          {renderPhotoMeta(items[1], false)}
         </div>
       </div>
     );
@@ -214,7 +184,7 @@ function renderCollageFrame(
             draggable={false}
             referrerPolicy="no-referrer"
           />
-          {renderPhotoMeta(items[0], locationsById, false)}
+          {renderPhotoMeta(items[0], false)}
         </div>
         <div class="collage-tile collage-tile-third">
           <img
@@ -224,7 +194,7 @@ function renderCollageFrame(
             draggable={false}
             referrerPolicy="no-referrer"
           />
-          {renderPhotoMeta(items[1], locationsById, false)}
+          {renderPhotoMeta(items[1], false)}
         </div>
         <div class="collage-tile collage-tile-third collage-tile-last">
           <img
@@ -234,7 +204,7 @@ function renderCollageFrame(
             draggable={false}
             referrerPolicy="no-referrer"
           />
-          {renderPhotoMeta(items[2], locationsById, false)}
+          {renderPhotoMeta(items[2], false)}
         </div>
       </div>
     );
@@ -251,7 +221,7 @@ function renderCollageFrame(
             draggable={false}
             referrerPolicy="no-referrer"
           />
-          {renderPhotoMeta(items[0], locationsById, false)}
+          {renderPhotoMeta(items[0], false)}
         </div>
         <div class="collage-bento-stack collage-tile-last">
           <div class="collage-tile collage-bento-cell">
@@ -262,7 +232,7 @@ function renderCollageFrame(
               draggable={false}
               referrerPolicy="no-referrer"
             />
-            {renderPhotoMeta(items[1], locationsById, false)}
+            {renderPhotoMeta(items[1], false)}
           </div>
           <div class="collage-tile collage-bento-cell collage-bento-cell-last">
             <img
@@ -272,7 +242,7 @@ function renderCollageFrame(
               draggable={false}
               referrerPolicy="no-referrer"
             />
-            {renderPhotoMeta(items[2], locationsById, false)}
+            {renderPhotoMeta(items[2], false)}
           </div>
         </div>
       </div>
@@ -291,7 +261,7 @@ function renderCollageFrame(
               draggable={false}
               referrerPolicy="no-referrer"
             />
-            {renderPhotoMeta(items[1], locationsById, false)}
+            {renderPhotoMeta(items[1], false)}
           </div>
           <div class="collage-tile collage-bento-cell collage-bento-cell-last">
             <img
@@ -301,7 +271,7 @@ function renderCollageFrame(
               draggable={false}
               referrerPolicy="no-referrer"
             />
-            {renderPhotoMeta(items[2], locationsById, false)}
+            {renderPhotoMeta(items[2], false)}
           </div>
         </div>
         <div class="collage-tile collage-bento-hero collage-tile-last">
@@ -312,7 +282,7 @@ function renderCollageFrame(
             draggable={false}
             referrerPolicy="no-referrer"
           />
-          {renderPhotoMeta(items[0], locationsById, false)}
+          {renderPhotoMeta(items[0], false)}
         </div>
       </div>
     );
@@ -329,7 +299,7 @@ function renderCollageFrame(
           draggable={false}
           referrerPolicy="no-referrer"
         />
-        {renderPhotoMeta(items[0], locationsById, true)}
+        {renderPhotoMeta(items[0], true)}
       </div>
     );
   }
@@ -374,10 +344,6 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
   const playing = active && !props.paused;
   var setTimerResetTick = _timerResetState[1];
 
-  var _locState = useState<{ [id: string]: string }>({});
-  var locationsById = _locState[0];
-  var setLocationsById = _locState[1];
-
   var photosRef = useRef<PhotoItem[]>([]);
   var deckRef = useRef<CollageFrame[]>([]);
   var frameIdxRef = useRef<number>(0);
@@ -388,69 +354,10 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
   var mouseStartRef = useRef<{ x: number; y: number } | null>(null);
   var suppressTapUntilRef = useRef<number>(0);
   var wheelCooldownRef = useRef<number>(0);
-  var requestedLocIdsRef = useRef<{ [id: string]: boolean }>({});
   var unmountedRef = useRef<boolean>(false);
 
   deckRef.current = deck;
   frameIdxRef.current = frameIdx;
-
-  function fetchLocationsForFrames(frames: Array<CollageFrame | null>, signal: AbortSignal) {
-    if (isPhotosDemoMode()) return;
-    var pendingIds: string[] = [];
-    for (var f = 0; f < frames.length; f++) {
-      var frame = frames[f];
-      if (!frame) continue;
-      for (var i = 0; i < frame.items.length; i++) {
-        var item = frame.items[i];
-        if (!item || !item.id || item.location) continue;
-        if (item.id.indexOf('demo-') === 0 || item.id.indexOf('qnap-') === 0) continue;
-        if (requestedLocIdsRef.current[item.id]) continue;
-        requestedLocIdsRef.current[item.id] = true;
-        pendingIds.push(item.id);
-        if (pendingIds.length >= 6) break;
-      }
-      if (pendingIds.length >= 6) break;
-    }
-    if (pendingIds.length === 0) return;
-
-    fetch('/api/photos?locate=' + encodeURIComponent(pendingIds.join(',')), {
-      cache: 'no-cache',
-      credentials: 'same-origin',
-      signal: signal,
-    })
-      .then(function (r) {
-        if (r.status === 401) {
-          if (props.onUnauthorized) props.onUnauthorized();
-          return null;
-        }
-        if (!r.ok) return null;
-        return r.json();
-      })
-      .then(function (json: PhotoLocationsResponse | null) {
-        if (unmountedRef.current || !json || !json.locations) return;
-        var keys = Object.keys(json.locations);
-        if (keys.length === 0) return;
-        setLocationsById(function (prev) {
-          var next: { [id: string]: string } = {};
-          var prevKeys = Object.keys(prev);
-          for (var p = 0; p < prevKeys.length; p++) {
-            next[prevKeys[p]] = prev[prevKeys[p]];
-          }
-          for (var k = 0; k < keys.length; k++) {
-            if (json.locations[keys[k]]) {
-              next[keys[k]] = json.locations[keys[k]];
-            }
-          }
-          return next;
-        });
-      })
-      .catch(function () {
-        // Allow retry on transient network failure
-        for (var r = 0; r < pendingIds.length; r++) {
-          delete requestedLocIdsRef.current[pendingIds[r]];
-        }
-      });
-  }
 
   function applyPhotoList(photos: PhotoItem[]) {
     var prevIds = '';
@@ -725,13 +632,6 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
     [playing, interacting, deck, frameIdx, timerResetTick, photoIntervalMs]
   );
 
-  useEffect(function () {
-    if (!playing || document.hidden || deck.length === 0) return;
-    var request = new AbortController();
-    fetchLocationsForFrames([deck[frameIdx] || null], request.signal);
-    return function () { request.abort(); };
-  }, [playing, deck, frameIdx]);
-
   // Clean up crossfade timer on unmount
   useEffect(function () {
     unmountedRef.current = false;
@@ -827,27 +727,6 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
   var isConfigured = resp ? resp.configured : true;
   const playbackLabel = props.paused ? 'Wznów pokaz' : 'Wstrzymaj pokaz';
 
-  var isSingleFrame = Boolean(
-    currentFrame &&
-      (currentFrame.layout === 'single' || currentFrame.layout === 'single-portrait')
-  );
-  var bottomLeftItem =
-    currentFrame && currentFrame.items.length > 0
-      ? currentFrame.layout === 'bento-right' && currentFrame.items.length >= 2
-        ? currentFrame.items[1]
-        : currentFrame.items[0]
-      : null;
-  var hasBottomLeftMeta = Boolean(
-    bottomLeftItem &&
-      (bottomLeftItem.location ||
-        locationsById[bottomLeftItem.id] ||
-        formatRelativePhotoDate(bottomLeftItem))
-  );
-  var ambientClk = props.clock;
-  var ambientHudClass = 'photo-ambient-hud';
-  if (isSingleFrame) ambientHudClass += ' photo-ambient-hud-single';
-  if (hasBottomLeftMeta) ambientHudClass += ' photo-ambient-hud-above-meta';
-
   return (
     <div
       class="photos-slide"
@@ -868,7 +747,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
               class="photos-frame photos-frame-out"
               aria-hidden="true"
             >
-              <PhotoFrameView frame={prevFrame} locations={locationsById} active={active} outgoing />
+              <PhotoFrameView frame={prevFrame} active={active} outgoing />
             </div>
           ) : null}
           <div
@@ -879,7 +758,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
                 : 'photos-frame'
             }
           >
-            <PhotoFrameView frame={currentFrame} locations={locationsById} active={active} pending={nextCover !== null} />
+            <PhotoFrameView frame={currentFrame} active={active} pending={nextCover !== null} />
           </div>
           {active && deck.length > 1 && (
             <button type="button" class="photo-playback" aria-label={playbackLabel}
@@ -889,14 +768,7 @@ export function PhotosDashboard(props: PhotosDashboardProps) {
               </svg>
             </button>
           )}
-          <div class={ambientHudClass} aria-label="Bieżący czas">
-            <span class="photo-ambient-time">
-              {ambientClk.hoursDisplay}:{ambientClk.minutesDisplay}
-              {ambientClk.ampm ? (
-                <span class="photo-ambient-ampm">{ambientClk.ampm}</span>
-              ) : null}
-            </span>
-          </div>
+
         </div>
       ) : (
         <div class="photos-empty-wrap">

@@ -190,8 +190,8 @@
 
 .photo-meta-overlay-single {
   right: 16px;
-  bottom: 14px;
-  bottom: max(14px, calc(env(safe-area-inset-bottom) - 2px));
+  bottom: 76px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
   left: 16px;
   left: calc(16px + env(safe-area-inset-left));
 }
@@ -224,7 +224,9 @@
 
 .photo-meta-overlay-single .photo-meta-line {
   padding: 5px 12px;
-  font-size: 13.5px;
+  font-size: 17px;
+  font-size: clamp(16px, 2.6vmin, 26px);
+  background-color: rgba(6, 9, 17, .72);
 }
 
 .photo-meta-loc {
@@ -246,59 +248,6 @@
   color: rgba(255, 255, 255, 0.8);
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
-}
-
-/* Minimalist bottom-left ambient clock (blends into the photo above the meta pillbox) */
-.photo-ambient-hud {
-  position: absolute;
-  left: 12px;
-  left: calc(12px + env(safe-area-inset-left));
-  bottom: 12px;
-  bottom: max(12px, calc(env(safe-area-inset-bottom) - 2px));
-  z-index: 4;
-  display: inline-flex;
-  flex-direction: row;
-  align-items: baseline;
-  pointer-events: none;
-  color: rgba(255, 255, 255, 0.92);
-  text-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.88),
-    0 2px 10px rgba(0, 0, 0, 0.74),
-    0 0 20px rgba(0, 0, 0, 0.55);
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.photo-ambient-hud-above-meta {
-  bottom: 42px;
-  bottom: max(42px, calc(env(safe-area-inset-bottom) + 28px));
-}
-
-.photo-ambient-hud-single {
-  left: 18px;
-  left: calc(18px + env(safe-area-inset-left));
-  bottom: 16px;
-  bottom: max(16px, calc(env(safe-area-inset-bottom) + 2px));
-}
-
-.photo-ambient-hud-single.photo-ambient-hud-above-meta {
-  bottom: 50px;
-  bottom: max(50px, calc(env(safe-area-inset-bottom) + 34px));
-}
-
-.photo-ambient-time {
-  font-size: 28px;
-  font-weight: 300;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-
-.photo-ambient-ampm {
-  margin-left: 3px;
-  font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 0.04em;
-  color: rgba(255, 255, 255, 0.8);
 }
 
 .photo-playback {
@@ -324,13 +273,6 @@
 
 .photo-playback:focus-visible { outline: 3px solid white; outline-offset: 3px; }
 .photo-playback:active { background: rgba(10,18,28,.9); }
-
-@media (max-width: 460px) {
-  .photos-stage .photo-ambient-hud {
-    bottom: 74px;
-    bottom: calc(74px + env(safe-area-inset-bottom));
-  }
-}
 
 .photos-empty-wrap {
   position: absolute;

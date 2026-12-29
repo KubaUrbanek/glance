@@ -4,10 +4,8 @@ import {
   describeDewPoint,
   describeUV,
   describeWMO,
-  formatConditionsSummary,
   formatDailySummary,
   formatTemp,
-  formatTempDeltaYesterday,
   formatWeekOutlook,
   formatWind,
 } from '../utils/weather';
@@ -46,34 +44,51 @@ export function InsightsBand(props: InsightsBandProps) {
   var dewVal = typeof weather.dewPointC === 'number' ? weather.dewPointC : null;
   var dewDesc = dewVal !== null ? describeDewPoint(dewVal) : null;
 
-  // Today's rain total / sunshine hours sit in the Air & Conditions bottom row;
-  // low-visibility notes sit in its header, and the forecast card gets the week outlook.
-  var todayStat = formatDailySummary(
-    weather.precipSumMm,
-    weather.sunshineSeconds,
-    props.units
-  );
-  const deltaText = formatTempDeltaYesterday(weather.tempDeltaYesterdayC, props.units);
-  var conditionsSummary = formatConditionsSummary(weather, props.units);
+  const sunshine = formatDailySummary(undefined, weather.sunshineSeconds, props.units);
   var weekOutlook = formatWeekOutlook(daily, props.units);
 
   var locale = function (value: number, precision: number) {
     return value.toFixed(precision).replace('.', ',');
   };
   var directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-  var metrics = [
-    { label: 'Ciśnienie', value: weather.pressureHpa == null ? '—' : locale(weather.pressureHpa, 0) + ' hPa' },
-    { label: 'Porywy wiatru', value: weather.windGustKmh == null ? '—' : formatWind(weather.windGustKmh, props.units) },
-    { label: 'Kierunek wiatru', value: weather.windDirection == null ? '—' : directions[Math.round(weather.windDirection / 45) % 8] },
-    { label: 'Widoczność', value: weather.visibilityM == null ? '—' : locale(weather.visibilityM / 1000, 1) + ' km' },
-    { label: 'Zachmurzenie', value: weather.cloudCover + '%' },
-    { label: 'Opady dziś', alreadyShown: todayStat?.label === 'Deszcz', value: weather.precipSumMm == null ? '—' : locale(weather.precipSumMm, 1) + ' mm' },
+  const groups = [
+    { title: 'Warunki', items: [
+      ['Opady dziś', weather.precipSumMm == null ? '—' : locale(weather.precipSumMm, 1) + ' mm'],
+      ['Wilgotność', weather.humidity + '%'],
+      ['Ciśnienie', weather.pressureHpa == null ? '—' : locale(weather.pressureHpa, 0) + ' hPa'],
+      ['Zachmurzenie', weather.cloudCover + '%'],
+    ] },
+    { title: 'Wiatr', items: [
+      ['Prędkość', formatWind(weather.windKmh, props.units)],
+      ['Kierunek', weather.windDirection == null ? '—' : directions[Math.round(weather.windDirection / 45) % 8]],
+      ['Porywy', weather.windGustKmh == null ? '—' : formatWind(weather.windGustKmh, props.units)],
+    ] },
+    { title: 'Pozostałe dane', items: [
+      ['Punkt rosy', dewVal == null ? '—' : formatTemp(dewVal, props.units), dewDesc?.label],
+      ['Słońce', sunshine?.value || '—'],
+      ['Widoczność', weather.visibilityM == null ? '—' : locale(weather.visibilityM / 1000, 1) + ' km'],
+      ...(showUV && uvVal != null ? [[weather.uvIndex == null ? 'Maks. UV' : 'Indeks UV', String(uvVal), uvDesc?.label]] : []),
+    ] },
   ];
 
   return (
     <div class="weather-overview">
       <div class="weather-local-forecast">
-      <section class="insights-band" aria-label="Prognoza i warunki pogodowe">
+        <section class="local-weather-metrics insights-card" aria-label="Szczegóły pogody">
+          {groups.map(group => (
+            <div key={group.title}>
+              <h2 class="insights-title">{group.title}</h2>
+              <dl class={group.items.length === 4 ? "weather-four" : undefined}>
+                {group.items.map(([label, value, note]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}{note && <small>{note}</small>}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ))}
+        </section>
         <div class="insights-card insights-forecast">
           <div class="insights-header">
             <span class="insights-title">
@@ -144,88 +159,6 @@ export function InsightsBand(props: InsightsBandProps) {
           </div>
         </div>
 
-        <div class="insights-card insights-atmosphere">
-          <div class="insights-header">
-            <span class="insights-title">Warunki pogodowe</span>
-            {conditionsSummary ? (
-              <span class="insights-sub">{conditionsSummary}</span>
-            ) : null}
-          </div>
-
-          <div class="daylight-block">
-            <div class="daylight-row">
-              <div class="daylight-item">
-                <span class="daylight-item-label">
-                  {showUV ? 'Indeks UV' : 'Punkt rosy'}
-                </span>
-                {showUV ? (
-                  uvVal !== null && uvDesc ? (
-                    <span class="daylight-item-value daylight-item-value-rated">
-                      <span
-                        class="daylight-metric-dot"
-                        style={{ backgroundColor: uvDesc.color }}
-                      />
-                      <span>{Math.round(uvVal)}</span>
-                      <span class="daylight-item-tag">{uvDesc.label}</span>
-                    </span>
-                  ) : (
-                    <span class="daylight-item-value">—</span>
-                  )
-                ) : dewVal !== null && dewDesc ? (
-                  <span class="daylight-item-value daylight-item-value-rated">
-                    <span
-                      class="daylight-metric-dot"
-                      style={{ backgroundColor: dewDesc.color }}
-                    />
-                    <span>{formatTemp(dewVal, props.units)}</span>
-                    <span class="daylight-item-tag">{dewDesc.label}</span>
-                  </span>
-                ) : (
-                  <span class="daylight-item-value">—</span>
-                )}
-              </div>
-              <div class="daylight-item">
-                <span class="daylight-item-label">Wiatr</span>
-                <span class="daylight-item-value">
-                  {formatWind(weather.windKmh, props.units)}
-                </span>
-              </div>
-              <div
-                class={
-                  todayStat ? 'daylight-item' : 'daylight-item daylight-item-right'
-                }
-              >
-                <span class="daylight-item-label">Wilgotność</span>
-                <span class="daylight-item-value">
-                  {String(weather.humidity) + '%'}
-                </span>
-              </div>
-              {todayStat ? (
-                <div class="daylight-item daylight-item-right">
-                  <span class="daylight-item-label">{todayStat.label}</span>
-                  <span class="daylight-item-value">{todayStat.value}</span>
-                </div>
-              ) : null}
-            </div>
-          </div>
-        </div>
-      </section>
-      <div class="local-weather-metrics" aria-label="Szczegóły pogody">
-        {deltaText && <div class="weather-phone-only weather-delta">{deltaText}</div>}
-        {showUV && dewVal !== null && (
-          <div class="local-weather-metric weather-phone-only">
-            <span>Punkt rosy</span><strong>{formatTemp(dewVal, props.units)}</strong>
-          </div>
-        )}
-        {metrics.map(function (metric) {
-          return (
-            <div key={metric.label} class={metric.alreadyShown ? 'local-weather-metric rain-repeated' : 'local-weather-metric'}>
-              <span>{metric.label}</span>
-              <strong>{metric.value}</strong>
-            </div>
-          );
-        })}
-      </div>
       </div>
       <section class="airly-panel" aria-label="Jakość powietrza Airly">
         <header class="airly-heading">

@@ -1191,3 +1191,42 @@
 .theme-day .hourly-ribbon { background-color: rgba(248, 252, 255, .86); }
 .theme-day .weather-overview .insights-sub,
 .theme-day .weather-overview .daylight-item-label { color: #35506a; }
+
+.weather-slide .active-stage { justify-content: flex-start; }
+.weather-hours { min-width: 0; background: var(--surface-ribbon); border-radius: 20px; box-shadow: 0 8px 24px var(--card-shadow); }
+.theme-day .weather-hours { background: rgba(248,252,255,.86); }
+.weather-slide .weather-hours .hourly-ribbon {
+  background: transparent;
+  box-shadow: none;
+  touch-action: pan-x pan-y;
+  overscroll-behavior-x: contain;
+}
+.weather-next-hours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 10px 16px 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.weather-next-hours strong { margin-right: 10px; font-size: 16px; }
+.local-weather-metrics { margin-bottom: 12px; }
+.local-weather-metrics h2 { margin: 0 0 10px; }
+.local-weather-metrics > div + div { border-top: 1px solid rgba(128,148,175,.35); margin-top: 14px; padding-top: 14px; }
+.local-weather-metrics dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(100px,1fr));
+  grid-gap: 12px;
+  margin: 0;
+}
+.local-weather-metrics dt, .local-weather-metrics small { font-size: 14px; color: var(--text-secondary); }
+.local-weather-metrics dd { margin: 3px 0 0; font-size: 20px; font-weight: 600; }
+.local-weather-metrics small { display: block; margin-top: 2px; font-weight: 400; }
+.theme-day .local-weather-metrics dt, .theme-day .local-weather-metrics small { color: #35506a; }
+@media (max-width: 875px) {
+  .local-weather-metrics dl.weather-four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 790px) and (max-height: 540px), (min-width: 484px) and (max-width: 680px) {
+  .local-weather-metrics dl.weather-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

@@ -68,23 +68,6 @@ export function formatWind(windKmh: number, units: TempUnit): string {
   return String(Math.round(windKmh * 0.621371)) + ' mph';
 }
 
-export function formatTempDeltaYesterday(
-  deltaC: number | null | undefined,
-  units: TempUnit
-): string | null {
-  if (typeof deltaC !== 'number' || isNaN(deltaC)) {
-    return null;
-  }
-  var delta = units === 'C' ? Math.round(deltaC) : Math.round((deltaC * 9) / 5);
-  if (delta === 0) {
-    return 'Bez zmian od wczoraj';
-  }
-  if (delta > 0) {
-    return '+' + String(delta) + '° względem wczoraj';
-  }
-  return String(delta) + '° względem wczoraj';
-}
-
 /**
  * Formats visibility only when noticeably reduced by fog/haze (< 8 km / 5 mi).
  */

@@ -987,3 +987,27 @@
 
 .cal-filters[open] { flex-basis: 100%; }
 .cal-filters .cal-toggle-row { min-height: 44px; }
+
+.cal-task-filters { display:flex; background:#7287aa29; border-radius:13px; margin-top:8px; padding:3px; }
+.cal-task-filters button,.cal-task-error button {
+  min-height:42px; flex:1; background:none; color:inherit; font:inherit; font-size:13px;
+  border:0; padding:0 5px; border-radius:10px; cursor:pointer;
+}
+.cal-task-filters button[aria-pressed=true] { background:#b6e3ff; color:#10233b; font-weight:600; }
+.cal-task-error {font-size:13px;color:#ffd69c}
+.cal-task-error button {text-decoration:underline}
+.cal-check { display:inline-flex; min-width:44px; min-height:44px; flex:none; align-items:center; justify-content:center; cursor:pointer; }
+.cal-check input { margin:0; width:22px; height:22px; cursor:pointer; accent-color:#58dfc9; }
+.cal-check span { margin-left:4px; font-size:12px; }
+.cal-done { text-decoration:line-through; opacity:.78; }
+.cal-task-dot { width:6px; height:6px; border-radius:50%; background:#58dfc9; margin-right:2px; }
+.cal-with-tasks .cal-event-time-row { flex-wrap:wrap; }
+.cal-with-tasks .cal-check input { appearance:auto; color-scheme:light; }
+@media (max-width:680px), (max-width:1000px) and (max-height:540px) {
+  .dashboard-root .cal-with-tasks .cal-content {
+    height:calc(100% - 72px - env(safe-area-inset-bottom));
+    padding-bottom:12px;
+  }
+  .cal-with-tasks .cal-day-card { flex:auto; }
+  .cal-with-tasks .cal-day-list { flex:auto; overflow:visible; }
+}

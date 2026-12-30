@@ -73,6 +73,25 @@ export function InsightsBand(props: InsightsBandProps) {
 
   return (
     <div class="weather-overview">
+      <section class="airly-panel" aria-label="Jakość powietrza Airly">
+        <header class="airly-heading">
+          <h2 class="insights-title">Jakość powietrza</h2>
+          <a href={AIRLY_WIDGET} target="_blank" rel="noopener noreferrer"
+            aria-label="Otwórz odczyt Airly w nowej karcie">
+            Airly
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+              stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 12L12 4M5 4h7v7" />
+            </svg>
+          </a>
+        </header>
+        <iframe
+          title="Airly — jakość powietrza, Opole ul. Hallera, Półwieś"
+          src={AIRLY_WIDGET}
+          height="452"
+          referrerPolicy="no-referrer"
+        />
+      </section>
       <div class="weather-local-forecast">
         <section class="local-weather-metrics insights-card" aria-label="Szczegóły pogody">
           {groups.map(group => (
@@ -160,25 +179,6 @@ export function InsightsBand(props: InsightsBandProps) {
         </div>
 
       </div>
-      <section class="airly-panel" aria-label="Jakość powietrza Airly">
-        <header class="airly-heading">
-          <h2 class="insights-title">Jakość powietrza</h2>
-          <a href={AIRLY_WIDGET} target="_blank" rel="noopener noreferrer"
-            aria-label="Otwórz odczyt Airly w nowej karcie">
-            Airly
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-              stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M4 12L12 4M5 4h7v7" />
-            </svg>
-          </a>
-        </header>
-        <iframe
-          title="Airly — jakość powietrza, Opole ul. Hallera, Półwieś"
-          src={AIRLY_WIDGET}
-          height="452"
-          referrerPolicy="no-referrer"
-        />
-      </section>
     </div>
   );
 }

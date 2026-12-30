@@ -1,5 +1,8 @@
+import { combineTasks } from '../utils/tasks';
+import { useCalendarTasks } from './useCalendarTasks';
+import type { DatedTask } from '../types';
 import { Component } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { CalendarEvent, CalendarResponse, CalendarTrip, TimeFormat } from '../types';
 import {
   WEEKDAYS_MON_START,
@@ -68,6 +71,7 @@ class MonthPanel extends Component<MonthPanelProps> {
                     var holidayInfo = model.holidaysByDate[cell.dateKey];
                     var isDayOff = Boolean(holidayInfo && holidayInfo.isDayOff);
                     var visibleChips = cellEvents.slice(0, 2);
+                    const hasTasks = cellEvents.some(entry => entry.task);
                     var extraCount = cellEvents.length - visibleChips.length;
 
                     var cellClass = 'cal-cell';
@@ -104,6 +108,7 @@ class MonthPanel extends Component<MonthPanelProps> {
                           >
                             {cell.day}
                           </span>
+                          {hasTasks && <span class="cal-task-dot" aria-label="Zadania" />}
                         </div>
 
                         <div class="cal-cell-events">
@@ -122,12 +127,12 @@ class MonthPanel extends Component<MonthPanelProps> {
                                     : { borderLeftColor: item.color || '#38bdf8' }
                                 }
                               >
-                                <span class="cal-chip-text">{item.title}</span>
+                                <span class="cal-chip-text">{item.task && (item.task.done ? '☑ ' : '☐ ')}{item.task && item.startTime ? item.startTime + ' ' : ''}{item.title}</span>
                               </div>
                             );
                           })}
                           {extraCount > 0 ? (
-                            <div class="cal-chip-more">+{extraCount} more</div>
+                            <div class="cal-chip-more">+{extraCount}</div>
                           ) : null}
                         </div>
                       </div>
@@ -225,6 +230,21 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
   var _viewMonthState = useState<number>(today.month);
   var viewMonth = _viewMonthState[0];
   var setViewMonth = _viewMonthState[1];
+
+  const taskStart = useMemo(() => buildMonthGridMonday(viewYear, viewMonth, '')[0].dateKey,
+    [viewYear, viewMonth]);
+  const tasks = useCalendarTasks(props.isActive && !isCalendarDemoMode(), taskStart, props.isRefreshing, props.onUnauthorized);
+  function taskBox(task: DatedTask) {
+    return <label class="cal-check">
+      <input type="checkbox" checked={task.done} disabled={!!tasks.busy || !!tasks.error}
+        aria-label={(task.done ? 'Otwórz ponownie ' : 'Ukończ ') + (task.title || 'Bez tytułu')}
+        onChange={e => {
+          e.currentTarget.checked = task.done;
+          tasks.toggle(task);
+        }} />
+      {tasks.busy === task.ref && <span role="status">Zapis…</span>}
+    </label>;
+  }
 
   var _selectedKeyState = useState<string>(today.dateKey);
   var selectedDateKey = _selectedKeyState[0];
@@ -756,7 +776,7 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
       return hiddenCals[k];
     })
     .sort()
-    .join(',');
+    .join(',') + '|' + tasks.filter + '|' + tasks.revision + '|' + taskStart;
 
   function buildMonthModel(year: number, month: number, monthData: CalendarResponse | null): MonthModel {
     var ym = String(year) + '-' + String(month);
@@ -791,7 +811,7 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
     for (var c = 0; c < gridCells.length; c++) {
       yearsInGrid[gridCells[c].year] = true;
     }
-    var yearKeys = Object.keys(yearsInGrid);
+    var yearKeys = tasks.filter === 'tasks' ? [] : Object.keys(yearsInGrid);
     for (var yk = 0; yk < yearKeys.length; yk++) {
       var hMap = getUSHolidaysForYear(parseInt(yearKeys[yk], 10));
       var hDates = Object.keys(hMap);
@@ -821,12 +841,9 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
         },
       ];
     }
-    var fetchedEvents = monthData && monthData.events ? monthData.events : [];
+    var fetchedEvents = combineTasks(monthData?.events || [], tasks.items, tasks.filter, hiddenCals);
     for (var fe = 0; fe < fetchedEvents.length; fe++) {
       var fev = fetchedEvents[fe];
-      if (hiddenCals[fev.calendarId]) {
-        continue;
-      }
       if (!eventsByDate[fev.date]) {
         eventsByDate[fev.date] = [];
       }
@@ -1002,7 +1019,7 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
   ) : null;
 
   return (
-    <div class={weekly ? 'cal-slide cal-weekly' : 'cal-slide'}>
+    <div class={(weekly ? 'cal-slide cal-weekly' : 'cal-slide') + (tasks.enabled ? ' cal-with-tasks' : '')}>
       <div class="cal-backdrop" aria-hidden="true" />
 
       <div class="dashboard-content cal-content">
@@ -1338,13 +1355,17 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
                   {MONTHS_SHORT[selParts.month - 1]} {selParts.day}, {selParts.year}
                 </div>
 
+                {tasks.enabled && <div class="cal-task-filters" role="group" aria-label="Rodzaj wpisów">
+                  {(['all','events','tasks'] as const).map((mode, i) =>
+                    <button key={mode} aria-pressed={tasks.filter === mode}
+                      onClick={() => tasks.choose(mode)}>{['Razem','Wydarzenia','Zadania'][i]}</button>)}
+                </div>}
+                {tasks.error && <div class="cal-task-error" role="status">{tasks.error}
+                  <button onClick={tasks.refresh}>Odśwież</button></div>}
                 <div class="cal-day-sub-row">
                   <span class="cal-day-count">
-                    {selEvents.length === 0
-                      ? 'Brak wydarzeń'
-                      : selEvents.length === 1
-                        ? '1 event'
-                        : String(selEvents.length) + ' events'}
+                    {tasks.loading ? 'Wczytywanie zadań…' : tasks.enabled ? 'Wpisy: ' + selEvents.length : selEvents.length === 0 ? 'Brak wydarzeń' :
+                      selEvents.length === 1 ? '1 event' : String(selEvents.length) + ' events'}
                   </span>
                 </div>
               </div>
@@ -1383,10 +1404,11 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
                               : { borderLeftColor: ev.color || '#38bdf8' }
                           }
                         >
+                          {ev.task && taskBox(ev.task)}
                           <span class="cal-allday-badge">
-                            {ev.isHoliday ? 'Święto' : 'Cały dzień'}
+                            {ev.task ? 'Zadanie' : ev.isHoliday ? 'Święto' : 'Cały dzień'}
                           </span>
-                          <span class="cal-allday-title">{ev.title}</span>
+                          <span class={ev.task?.done ? 'cal-allday-title cal-done' : 'cal-allday-title'}>{ev.title}</span>
                         </div>
                       );
                     })}
@@ -1414,6 +1436,7 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
                           style={{ borderLeftColor: ev.color || '#38bdf8' }}
                         >
                           <div class="cal-event-time-row">
+                            {ev.task && taskBox(ev.task)}
                             <span class="cal-event-time">
                               {formatEventTimeRange(ev, props.timeFormat)}
                             </span>
@@ -1422,7 +1445,7 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
                               <span class="cal-event-cal">{ev.calendarName}</span>
                             ) : null}
                           </div>
-                          <div class="cal-event-title">{ev.title}</div>
+                          <div class={ev.task?.done ? 'cal-event-title cal-done' : 'cal-event-title'}>{ev.title}</div>
                           {ev.location ? (
                             <div class="cal-event-loc">{ev.location}</div>
                           ) : null}
@@ -1434,9 +1457,9 @@ export function CalendarDashboard(props: CalendarDashboardProps) {
 
                 {selAllDay.length === 0 && selTimed.length === 0 ? (
                   <div class="cal-empty-day">
-                    <div class="cal-empty-title">Wolny dzień</div>
+                    <div class="cal-empty-title">{tasks.error ? 'Brak pełnych danych' : tasks.filter === 'tasks' ? 'Brak zadań' : 'Wolny dzień'}</div>
                     <div class="cal-empty-sub">
-                      {!isConfigured
+                      {tasks.filter === 'tasks' ? 'Zadania z datą pojawią się tutaj.' : !isConfigured
                         ? 'Aby zsynchronizować kalendarz, ustaw CALENDAR_ICS_URLS w zmiennych środowiskowych.'
                         : 'Brak zaplanowanych wydarzeń'}
                     </div>

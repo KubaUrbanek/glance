@@ -232,7 +232,10 @@ interface CalendarMeta {
   color: string;
 }
 
+export interface DatedTask { ref: string; date: string; title: string; done: boolean }
+
 export interface CalendarEvent {
+  task?: DatedTask;
   id: string;
   calendarId: string;
   calendarName: string;

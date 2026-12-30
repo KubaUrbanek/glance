@@ -17,6 +17,7 @@ import (
 
 	"glance/auth"
 	"glance/config"
+	"glance/tasks"
 )
 
 var (
@@ -99,6 +100,10 @@ var defaultCalendarPalette = []string{
 
 // CalendarHandler serves GET /api/calendar on Vercel (and locally via cmd/devserver).
 func CalendarHandler(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Get("tasks") == "1" {
+		tasks.Handler(w, r)
+		return
+	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		auth.WriteJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return

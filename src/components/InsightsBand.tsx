@@ -22,7 +22,7 @@ interface InsightsBandProps {
 }
 
 export function InsightsBand(props: InsightsBandProps) {
-  const [airlyExpanded, setAirlyExpanded] = useState(false);
+  const [airlyExpanded, setAirlyExpanded] = useState(true);
   var weather = props.weather;
   if (!weather) {
     return null;

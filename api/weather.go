@@ -546,47 +546,105 @@ func rainProbabilityAt(precipTime string, hourly omHourly) (int, bool) {
 	return 0, false
 }
 
+// Show one upcoming transition and, when supported by the model, its duration
+// and the immediately following rain period. A dry quarter alone is not an end.
 func computeRainNowcast(currentISO string, m15 omMinutely15, hourly omHourly) string {
-	n := len(m15.Time)
-	if n == 0 || len(m15.Precipitation) < n || len(currentISO) < 16 {
+	const (
+		layout            = "2006-01-02T15:04"
+		quarter           = 15 * time.Minute
+		rainThresholdMm   = 0.05
+		transitionHorizon = 2 * time.Hour
+		detailHorizon     = 6 * time.Hour
+	)
+	if len(currentISO) < 16 || len(m15.Time) == 0 || len(m15.Precipitation) < len(m15.Time) {
 		return ""
 	}
-
+	now, err := time.Parse(layout, currentISO[:16])
+	if err != nil {
+		return ""
+	}
+	// The current model timestamp is a quarter-hour boundary. Precipitation
+	// at T is the total in (T-15 min, T]; a future interval begins at T-15.
 	startIdx := -1
-	for i, t := range m15.Time {
-		if t >= currentISO[:16] {
-			startIdx = i
+	for i, stamp := range m15.Time {
+		if stamp > currentISO[:16] {
 			break
 		}
+		startIdx = i
 	}
 	if startIdx < 0 {
 		return ""
 	}
-
-	const rainThresholdMm = 0.05
-	maxSlots := 8 // 2 hours
-	if startIdx+maxSlots > n {
-		maxSlots = n - startIdx
-	}
-	if maxSlots < 2 {
+	base, err := time.Parse(layout, m15.Time[startIdx])
+	if err != nil || now.Sub(base) >= quarter {
 		return ""
 	}
-
-	rainingNow := m15.Precipitation[startIdx] >= rainThresholdMm
-	for offset := 1; offset < maxSlots; offset++ {
-		isWet := m15.Precipitation[startIdx+offset] >= rainThresholdMm
-		if !rainingNow && isWet {
-			label := "Możliwy deszcz"
-			if prob, ok := rainProbabilityAt(m15.Time[startIdx+offset], hourly); ok && prob >= likelyPrecipitationProbability {
-				label = "Prawdopodobny deszcz"
-			}
-			return fmt.Sprintf("%s za ok. %d min", label, offset*15)
+	// Only contiguous, valid quarter-hours count. An incomplete forecast
+	// must not be interpreted as a dry period or a known ending time.
+	end := startIdx + 1
+	for end < len(m15.Time) && end-startIdx <= int(detailHorizon/quarter) {
+		t, err := time.Parse(layout, m15.Time[end])
+		if err != nil || !t.Equal(base.Add(time.Duration(end-startIdx)*quarter)) || m15.Precipitation[end] < 0 {
+			break
 		}
-		if rainingNow && !isWet {
-			return fmt.Sprintf("Możliwy koniec deszczu za ok. %d min", offset*15)
+		end++
+	}
+	if m15.Precipitation[startIdx] < 0 {
+		return ""
+	}
+	wet := func(i int) bool { return m15.Precipitation[i] >= rainThresholdMm }
+	transition := func(from int, toWet bool) int {
+		for i := from; i < end; i++ {
+			if wet(i) == toWet {
+				return i
+			}
+		}
+		return -1
+	}
+	boundary := func(i int) time.Time { return base.Add(time.Duration(i-startIdx-1) * quarter) }
+	clock := func(i int) string { return boundary(i).Format("15:04") }
+	rangeText := func(from, until int) string { return clock(from) + "–" + clock(until) }
+	rainLabel := func(i int) string {
+		if prob, ok := rainProbabilityAt(m15.Time[i], hourly); ok && prob >= likelyPrecipitationProbability {
+			return "Prawdopodobny deszcz"
+		}
+		return "Możliwy deszcz"
+	}
+	rainsNow := wet(startIdx)
+	first := transition(startIdx+1, !rainsNow)
+	if first < 0 || boundary(first).Sub(now) > transitionHorizon {
+		return ""
+	}
+	if !rainsNow {
+		label := rainLabel(first)
+		if stop := transition(first+1, false); stop >= 0 {
+			return label + " ok. " + rangeText(first, stop)
+		}
+		return label + " od ok. " + clock(first)
+	}
+	// Rain is ongoing. The first dry interval may only be a temporary break.
+	if restart := transition(first+1, true); restart >= 0 {
+		message := "Możliwa przerwa ok. " + rangeText(first, restart)
+		label := strings.ToLower(rainLabel(restart))
+		if stop := transition(restart+1, false); stop >= 0 {
+			return message + " · potem " + label + " do ok. " + clock(stop)
+		}
+		return message + " · potem " + label
+	}
+	// Report a possible ending only with at least an hour of continuous dry
+	// forecast and no high ensemble probability over the next two hours.
+	// Otherwise describe it as a possible break, without inventing a return.
+	stableDry := end-first >= 4
+	for i := first; i < end && i < first+8; i++ {
+		if prob, ok := rainProbabilityAt(m15.Time[i], hourly); ok && prob >= likelyPrecipitationProbability {
+			stableDry = false
+			break
 		}
 	}
-	return ""
+	if stableDry {
+		return "Możliwy koniec deszczu ok. " + clock(first)
+	}
+	return "Możliwa przerwa od ok. " + clock(first)
 }
 
 func extractClockHHMM(iso string, fallback string) string {

@@ -195,7 +195,7 @@ export function HeroSpotlight(props: HeroSpotlightProps) {
   const firstRain = hourly.find(slot => slot.precipProb >= 50);
   const peak = Math.max(...hourly.map(slot => slot.precipProb));
   const precipitation = weather?.rainNowcast || (desc?.kind === 'storm' ? 'Trwa burza' :
-    firstRain ? 'Możliwe opady o ' + formatHourlyLabel(firstRain.time, timeFormat) + ' · ' + firstRain.precipProb + '%' :
+    firstRain ? (firstRain.precipProb >= 60 ? 'Prawdopodobne opady o ' : 'Możliwe opady o ') + formatHourlyLabel(firstRain.time, timeFormat) + ' · ' + firstRain.precipProb + '%' :
     'Szansa opadów do ' + peak + '%');
 
   return (

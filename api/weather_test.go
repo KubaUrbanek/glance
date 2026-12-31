@@ -63,16 +63,47 @@ func TestComputeRainNowcast(t *testing.T) {
 		Time:          []string{"2026-11-18T22:00", "2026-11-18T22:15", "2026-11-18T22:30", "2026-11-18T22:45"},
 		Precipitation: []float64{0, 0, 0.3, 0.4},
 	}
-	if got := computeRainNowcast("2026-11-18T22:00", m15Start); got != "Deszcz za ok. 30 min" {
-		t.Fatalf("expected 'Deszcz za ok. 30 min', got %q", got)
+	if got := computeRainNowcast("2026-11-18T22:00", m15Start, omHourly{}); got != "Możliwy deszcz za ok. 30 min" {
+		t.Fatalf("expected 'Możliwy deszcz za ok. 30 min', got %q", got)
 	}
 
 	m15End := omMinutely15{
 		Time:          []string{"2026-11-18T22:00", "2026-11-18T22:15", "2026-11-18T22:30", "2026-11-18T22:45"},
 		Precipitation: []float64{0.4, 0.2, 0.1, 0},
 	}
-	if got := computeRainNowcast("2026-11-18T22:00", m15End); got != "Koniec deszczu za ok. 45 min" {
-		t.Fatalf("expected 'Koniec deszczu za ok. 45 min', got %q", got)
+	if got := computeRainNowcast("2026-11-18T22:00", m15End, omHourly{}); got != "Możliwy koniec deszczu za ok. 45 min" {
+		t.Fatalf("expected 'Możliwy koniec deszczu za ok. 45 min', got %q", got)
+	}
+}
+
+func TestRainNowcastUsesMatchingHourlyProbability(t *testing.T) {
+	m15 := omMinutely15{
+		Time:          []string{"2026-12-31T10:00", "2026-12-31T10:15", "2026-12-31T10:30", "2026-12-31T10:45", "2026-12-31T11:00"},
+		Precipitation: []float64{0, 0, 0, 0, 0.2},
+	}
+	for _, tc := range []struct {
+		name   string
+		hourly omHourly
+		want   string
+	}{
+		{"28 percent", omHourly{Time: []string{"2026-12-31T10:00", "2026-12-31T11:00", "2026-12-31T12:00"}, PrecipitationProbability: []int{90, 28, 95}}, "Możliwy deszcz za ok. 60 min"},
+		{"60 percent threshold", omHourly{Time: []string{"2026-12-31T11:00"}, PrecipitationProbability: []int{60}}, "Prawdopodobny deszcz za ok. 60 min"},
+		{"high probability", omHourly{Time: []string{"2026-12-31T11:00"}, PrecipitationProbability: []int{85}}, "Prawdopodobny deszcz za ok. 60 min"},
+		{"missing hour", omHourly{Time: []string{"2026-12-31T12:00"}, PrecipitationProbability: []int{90}}, "Możliwy deszcz za ok. 60 min"},
+		{"missing probability", omHourly{Time: []string{"2026-12-31T11:00"}}, "Możliwy deszcz za ok. 60 min"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := computeRainNowcast("2026-12-31T10:00", m15, tc.hourly); got != tc.want {
+				t.Fatalf("want %q, got %q", tc.want, got)
+			}
+		})
+	}
+	// A quarter-hour forecast ending at 10:30 belongs to the hourly
+	// interval ending at 11:00, not the one ending at 10:00.
+	m15.Precipitation[2] = 0.2
+	h := omHourly{Time: []string{"2026-12-31T10:00", "2026-12-31T11:00"}, PrecipitationProbability: []int{90, 28}}
+	if got := computeRainNowcast("2026-12-31T10:00", m15, h); got != "Możliwy deszcz za ok. 30 min" {
+		t.Fatalf("wrong hourly interval: %q", got)
 	}
 }
 
@@ -207,7 +238,7 @@ func TestWeatherHandlerEndToEnd(t *testing.T) {
 	if len(sv.Daily) != 5 || sv.Daily[0].Date != "2026-11-19" {
 		t.Fatalf("expected 5 daily entries starting today (2026-11-19), got %+v", sv.Daily)
 	}
-	if sv.Sunrise != "06:51" || sv.RainNowcast != "Deszcz za ok. 30 min" {
+	if sv.Sunrise != "06:51" || sv.RainNowcast != "Możliwy deszcz za ok. 30 min" {
 		t.Fatalf("unexpected sunnyvale enriched fields: %+v", sv)
 	}
 	if sv.TempDeltaYesterdayC == nil || math.Abs(*sv.TempDeltaYesterdayC-(-2.0)) > 0.01 {

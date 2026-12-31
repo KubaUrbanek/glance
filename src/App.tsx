@@ -267,7 +267,7 @@ function writeStoredActiveSlide(slide: number): void {
   writeStorage(ACTIVE_SLIDE_STORAGE_KEY, String(slide));
 }
 
-/** Safari 12-safe ancestor class check so touches inside horizontally scrollable strips don't trigger carousel swipes. */
+/** Safari 12-safe ancestor class check for interaction handling. */
 function isInsideClass(target: EventTarget | null, className: string): boolean {
   var node = target as HTMLElement | null;
   while (node && node !== document.body) {
@@ -538,7 +538,6 @@ function DashboardShell(props: DashboardShellProps) {
   var pollTimerRef = useRef<number | null>(null);
   var reloadTriggeredRef = useRef<boolean>(false);
   var deployedVersionRef = useRef<string | null>(null);
-  var touchStartRef = useRef<{ x: number; y: number; ignore: boolean } | null>(null);
   var autoRotateRef = useRef<boolean>(true);
   var manualPauseUntilRef = useRef<number>(0);
   // Night ambient mode: 0 = asleep (ambient screen shows during night hours);
@@ -711,11 +710,11 @@ function DashboardShell(props: DashboardShellProps) {
       ) {
         recordUserActivity();
       }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+      if (e.key === 'ArrowRight' && !e.defaultPrevented) {
         setActiveSlide(function (prev) {
           return prev < TOTAL_SLIDES - 1 ? prev + 1 : prev;
         });
-      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft' && !e.defaultPrevented) {
         setActiveSlide(function (prev) {
           return prev > 0 ? prev - 1 : prev;
         });
@@ -1218,40 +1217,6 @@ function DashboardShell(props: DashboardShellProps) {
     Promise.all(tasks).then(triggerHardReload, triggerHardReload);
   }
 
-  function handleTouchStart(e: TouchEvent) {
-    if (!e.touches || e.touches.length !== 1) return;
-    var ignore =
-      isInsideClass(e.target, 'cal-day-list') ||
-      isInsideClass(e.target, 'weather-slide') ||
-      (window.matchMedia('(max-width: 680px), (max-width: 1000px) and (max-height: 540px)').matches &&
-        (isInsideClass(e.target, 'dashboard-content') || isInsideClass(e.target, 'home-dashboard')));
-    touchStartRef.current = {
-      x: e.touches[0].clientX,
-      y: e.touches[0].clientY,
-      ignore: ignore,
-    };
-  }
-
-  function handleTouchEnd(e: TouchEvent) {
-    var start = touchStartRef.current;
-    touchStartRef.current = null;
-    if (!start || start.ignore || !e.changedTouches || e.changedTouches.length === 0) {
-      return;
-    }
-    var dx = e.changedTouches[0].clientX - start.x;
-    var dy = e.changedTouches[0].clientY - start.y;
-    if (Math.abs(dy) < 55 || Math.abs(dy) < Math.abs(dx) * 1.3) {
-      return;
-    }
-    var curPos = enabledSlideList.indexOf(activeSlide);
-    if (curPos < 0) curPos = 0;
-    if (dy < 0 && curPos < enabledSlideList.length - 1) {
-      handleManualSlideSelect(enabledSlideList[curPos + 1]);
-    } else if (dy > 0 && curPos > 0) {
-      handleManualSlideSelect(enabledSlideList[curPos - 1]);
-    }
-  }
-
   var rootClass = 'dashboard-root';
   if (isReady) {
     rootClass += ' dashboard-ready';
@@ -1259,6 +1224,12 @@ function DashboardShell(props: DashboardShellProps) {
   if (!animEnabled) {
     rootClass += ' anim-paused';
   }
+
+  useEffect(function () {
+    if (activeSlide !== 0 || !rootRef.current) return;
+    var content = rootRef.current.querySelector('.weather-slide .dashboard-content');
+    if (content) content.scrollTop = 0;
+  }, [activeSlide]);
 
   var activePos = enabledSlideList.indexOf(activeSlide);
   if (activePos < 0) activePos = 0;
@@ -1269,8 +1240,6 @@ function DashboardShell(props: DashboardShellProps) {
     <div
       ref={rootRef}
       class={rootClass}
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
     >
       <div
         class="carousel-track"

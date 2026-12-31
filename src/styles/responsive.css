@@ -698,3 +698,71 @@
   .cal-month-card { margin-right: 10px; }
   .news-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-gap: 10px; }
 }
+
+
+/* Tablet weather: the hero has room for the status bar and controls, while
+   the two current-conditions cards share the width instead of wasting a row.
+   Keep the official Airly iframe fully visible (no scaling or cropping). */
+@media (min-width: 681px) and (max-width: 1400px) and (min-height: 541px) {
+  .weather-slide .dashboard-content {
+    padding-top: 20px;
+    padding-top: calc(20px + env(safe-area-inset-top));
+    padding-bottom: 20px;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+  .weather-slide .hero { flex: 0 0 auto; }
+  .weather-slide .hero-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-column-gap: 12px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .weather-slide .hero-left { grid-column: 1; grid-row: 1; min-width: 0; }
+  .weather-slide .hero-top-center {
+    grid-column: 2; grid-row: 1; position: static; transform: none;
+    align-self: start; margin: 0;
+  }
+  .weather-slide .hero-right { grid-column: 3; grid-row: 1; min-width: 0; }
+  .weather-slide .hero-location-label { font-size: 15px; letter-spacing: .08em; }
+  .weather-slide .hero-clock-digits { font-size: 72px; font-size: clamp(58px, 7.5vw, 88px); }
+  .weather-slide .hero-clock-colon { font-size: 64px; font-size: clamp(50px, 6.7vw, 78px); top: -4px; }
+  .weather-slide .hero-date { font-size: 18px; margin-top: 7px; }
+  .weather-slide .hero-temp { font-size: 78px; font-size: clamp(66px, 8vw, 94px); font-weight: 400; }
+  .weather-slide .hero-weather-main .weather-icon { width: 54px; height: 54px; }
+  .weather-slide .hero-condition { font-size: 18px; }
+  .weather-slide .hero-meta-row { font-size: 13px; }
+  .weather-slide .hero-meta-sep { margin: 0 4px; }
+  .weather-slide .hourly-ribbon { padding: 8px 12px; }
+  .weather-slide .hourly-slot { flex: 0 0 96px; min-width: 96px; }
+  .weather-slide .hourly-temp { font-size: 18px; }
+  .weather-slide .hourly-icon-wrap { margin: 3px 0; height: 27px; }
+}
+
+@media (min-width: 760px) and (max-width: 1400px) and (orientation: landscape) {
+  .weather-slide .weather-overview {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-gap: 12px;
+  }
+  .weather-slide .weather-local-forecast { display: contents; }
+  .weather-slide .airly-panel { grid-column: 1; grid-row: 1; }
+  .weather-slide .local-weather-metrics {
+    grid-column: 2; grid-row: 1; margin: 0;
+    padding: 14px 16px; align-self: stretch;
+  }
+  .weather-slide .local-weather-metrics dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .weather-slide .local-weather-metrics > div:nth-child(2) dl {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .weather-slide .local-weather-metrics dt,
+  .weather-slide .local-weather-metrics small { font-size: 13px; }
+  .weather-slide .local-weather-metrics dd { font-size: 19px; }
+  .weather-slide .local-weather-metrics > div + div { margin-top: 10px; padding-top: 10px; }
+  .weather-slide .weather-local-forecast .insights-forecast { grid-column: 1 / -1; margin: 0; }
+}
+
+/* A scroll gesture on a card must never chain to a dashboard navigation. */
+.carousel-slide .dashboard-content,
+.carousel-slide .home-dashboard,
+.cal-day-list,
+.news-list { overscroll-behavior-y: contain; }

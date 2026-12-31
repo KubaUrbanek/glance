@@ -53,6 +53,14 @@ type DailyForecast struct {
 	UVIndexMax    float64 `json:"uvIndexMax"`
 }
 
+// RainPeriod is an approximate local forecast window (not a measured event).
+type RainPeriod struct {
+	Kind   string `json:"kind"`
+	Start  string `json:"start"`
+	End    string `json:"end,omitempty"`
+	Likely bool   `json:"likely,omitempty"`
+}
+
 type CityWeather struct {
 	CityID              string           `json:"cityId"`
 	UTCOffsetSeconds    int              `json:"utcOffsetSeconds"`
@@ -76,6 +84,7 @@ type CityWeather struct {
 	SunshineSeconds     float64          `json:"sunshineSeconds"`
 	TempDeltaYesterdayC *float64         `json:"tempDeltaYesterdayC"`
 	RainNowcast         string           `json:"rainNowcast,omitempty"`
+	RainPeriods         []RainPeriod     `json:"rainPeriods,omitempty"`
 	USAqi               *int             `json:"usAqi"`
 	PM25                *float64         `json:"pm25"`
 	PM10                *float64         `json:"pm10"`
@@ -448,6 +457,7 @@ func mapLocationWeather(cityID string, loc omLocation, air *omAirLocation) CityW
 		uvIndex = air.Current.UVIndex
 	}
 
+	periods := computeRainPeriods(loc.Current.Time, loc.Minutely15, loc.Hourly)
 	return CityWeather{
 		CityID:              cityID,
 		UTCOffsetSeconds:    loc.UTCOffsetSeconds,
@@ -470,7 +480,8 @@ func mapLocationWeather(cityID string, loc omLocation, air *omAirLocation) CityW
 		PrecipSumMm:         precipSumMm,
 		SunshineSeconds:     sunshineSeconds,
 		TempDeltaYesterdayC: computeTempDeltaYesterday(loc.Current.Time, loc.Current.Temperature2m, loc.Hourly, loc.Daily, todayIdx),
-		RainNowcast:         computeRainNowcast(loc.Current.Time, loc.Minutely15, loc.Hourly),
+		RainNowcast:         formatRainNowcast(periods),
+		RainPeriods:         periods,
 		USAqi:               usAqi,
 		PM25:                pm25,
 		PM10:                pm10,
@@ -548,7 +559,7 @@ func rainProbabilityAt(precipTime string, hourly omHourly) (int, bool) {
 
 // Show one upcoming transition and, when supported by the model, its duration
 // and the immediately following rain period. A dry quarter alone is not an end.
-func computeRainNowcast(currentISO string, m15 omMinutely15, hourly omHourly) string {
+func computeRainPeriods(currentISO string, m15 omMinutely15, hourly omHourly) []RainPeriod {
 	const (
 		layout            = "2006-01-02T15:04"
 		quarter           = 15 * time.Minute
@@ -557,11 +568,11 @@ func computeRainNowcast(currentISO string, m15 omMinutely15, hourly omHourly) st
 		detailHorizon     = 6 * time.Hour
 	)
 	if len(currentISO) < 16 || len(m15.Time) == 0 || len(m15.Precipitation) < len(m15.Time) {
-		return ""
+		return nil
 	}
 	now, err := time.Parse(layout, currentISO[:16])
 	if err != nil {
-		return ""
+		return nil
 	}
 	// The current model timestamp is a quarter-hour boundary. Precipitation
 	// at T is the total in (T-15 min, T]; a future interval begins at T-15.
@@ -573,11 +584,11 @@ func computeRainNowcast(currentISO string, m15 omMinutely15, hourly omHourly) st
 		startIdx = i
 	}
 	if startIdx < 0 {
-		return ""
+		return nil
 	}
 	base, err := time.Parse(layout, m15.Time[startIdx])
 	if err != nil || now.Sub(base) >= quarter {
-		return ""
+		return nil
 	}
 	// Only contiguous, valid quarter-hours count. An incomplete forecast
 	// must not be interpreted as a dry period or a known ending time.
@@ -590,7 +601,7 @@ func computeRainNowcast(currentISO string, m15 omMinutely15, hourly omHourly) st
 		end++
 	}
 	if m15.Precipitation[startIdx] < 0 {
-		return ""
+		return nil
 	}
 	wet := func(i int) bool { return m15.Precipitation[i] >= rainThresholdMm }
 	transition := func(from int, toWet bool) int {
@@ -603,33 +614,25 @@ func computeRainNowcast(currentISO string, m15 omMinutely15, hourly omHourly) st
 	}
 	boundary := func(i int) time.Time { return base.Add(time.Duration(i-startIdx-1) * quarter) }
 	clock := func(i int) string { return boundary(i).Format("15:04") }
-	rangeText := func(from, until int) string { return clock(from) + "–" + clock(until) }
-	rainLabel := func(i int) string {
-		if prob, ok := rainProbabilityAt(m15.Time[i], hourly); ok && prob >= likelyPrecipitationProbability {
-			return "Prawdopodobny deszcz"
+	rainPeriod := func(i int) RainPeriod {
+		prob, ok := rainProbabilityAt(m15.Time[i], hourly)
+		period := RainPeriod{Kind: "rain", Start: clock(i), Likely: ok && prob >= likelyPrecipitationProbability}
+		if stop := transition(i+1, false); stop >= 0 {
+			period.End = clock(stop)
 		}
-		return "Możliwy deszcz"
+		return period
 	}
 	rainsNow := wet(startIdx)
 	first := transition(startIdx+1, !rainsNow)
 	if first < 0 || boundary(first).Sub(now) > transitionHorizon {
-		return ""
+		return nil
 	}
 	if !rainsNow {
-		label := rainLabel(first)
-		if stop := transition(first+1, false); stop >= 0 {
-			return label + " ok. " + rangeText(first, stop)
-		}
-		return label + " od ok. " + clock(first)
+		return []RainPeriod{rainPeriod(first)}
 	}
-	// Rain is ongoing. The first dry interval may only be a temporary break.
+	// Rain is ongoing: a dry interval with a later wet interval is a break.
 	if restart := transition(first+1, true); restart >= 0 {
-		message := "Możliwa przerwa ok. " + rangeText(first, restart)
-		label := strings.ToLower(rainLabel(restart))
-		if stop := transition(restart+1, false); stop >= 0 {
-			return message + " · potem " + label + " do ok. " + clock(stop)
-		}
-		return message + " · potem " + label
+		return []RainPeriod{{Kind: "break", Start: clock(first), End: clock(restart)}, rainPeriod(restart)}
 	}
 	// Report a possible ending only with at least an hour of continuous dry
 	// forecast and no high ensemble probability over the next two hours.
@@ -642,9 +645,45 @@ func computeRainNowcast(currentISO string, m15 omMinutely15, hourly omHourly) st
 		}
 	}
 	if stableDry {
-		return "Możliwy koniec deszczu ok. " + clock(first)
+		return []RainPeriod{{Kind: "end", Start: clock(first)}}
 	}
-	return "Możliwa przerwa od ok. " + clock(first)
+	return []RainPeriod{{Kind: "break", Start: clock(first)}}
+}
+
+// Keep the text field for older clients while rendering typed periods in Glance.
+func computeRainNowcast(currentISO string, m15 omMinutely15, hourly omHourly) string {
+	return formatRainNowcast(computeRainPeriods(currentISO, m15, hourly))
+}
+
+func formatRainNowcast(periods []RainPeriod) string {
+	if len(periods) == 0 {
+		return ""
+	}
+	first := periods[0]
+	if first.Kind == "end" {
+		return "Możliwy koniec deszczu ok. " + first.Start
+	}
+	label := func(period RainPeriod) string {
+		if period.Kind == "break" {
+			return "Możliwa przerwa"
+		}
+		if period.Likely {
+			return "Prawdopodobny deszcz"
+		}
+		return "Możliwy deszcz"
+	}
+	message := label(first) + " od ok. " + first.Start
+	if first.End != "" {
+		message = label(first) + " ok. " + first.Start + "–" + first.End
+	}
+	if len(periods) > 1 {
+		second := periods[1]
+		message += " · potem " + strings.ToLower(label(second))
+		if second.End != "" {
+			message += " do ok. " + second.End
+		}
+	}
+	return message
 }
 
 func extractClockHHMM(iso string, fallback string) string {

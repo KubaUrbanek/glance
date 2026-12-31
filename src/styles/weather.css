@@ -1211,6 +1211,26 @@
   line-height: 1.45;
 }
 .weather-next-hours strong { margin-right: 10px; font-size: 16px; }
+.weather-next-hours { gap: 8px 12px; align-items: center; }
+.rain-periods { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.rain-period { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 12px; border-radius: 12px; border: 1px solid rgba(148,185,215,.24); background: rgba(15,35,60,.40); }
+.rain-period-symbol { display: flex; align-items: center; flex-shrink: 0; color: #a7dbff; }
+.rain-period-break .rain-period-symbol, .rain-period-end .rain-period-symbol { color: #a9dec6; }
+.rain-period-copy { min-width: 0; display: grid; gap: 1px; }
+.rain-period-label { font-size: 11px; color: var(--text-secondary); font-weight: 600; line-height: 1.25; }
+.rain-period-time { font-size: 16px; font-weight: 650; color: var(--text-primary); line-height: 1.2; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.rain-period-approx { font-size: 10px; font-weight: 500; color: var(--text-secondary); }
+.theme-day .rain-period { background: rgba(219,232,245,.74); border-color: rgba(63,97,135,.20); }
+.theme-day .rain-period-symbol { color: #226e9e; }
+.theme-day .rain-period-break .rain-period-symbol, .theme-day .rain-period-end .rain-period-symbol { color: #337d60; }
+@media (max-width: 680px) {
+  .rain-periods { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,140px),1fr)); width: 100%; }
+  .rain-period { padding: 7px 8px; gap: 6px; }
+  .rain-period-time { font-size: clamp(13px,3.8vw,16px); }
+  .rain-period-label { font-size: 10px; }
+}
+@media (max-width: 350px) { .rain-period-symbol { display: none; } }
+
 .local-weather-metrics { margin-bottom: 12px; }
 .local-weather-metrics h2 { margin: 0 0 10px; }
 .local-weather-metrics > div + div { border-top: 1px solid rgba(128,148,175,.35); margin-top: 14px; padding-top: 14px; }

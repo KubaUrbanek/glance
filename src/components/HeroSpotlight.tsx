@@ -3,6 +3,7 @@ import type {
   CityConfig,
   CityWeather,
   HourlyForecast,
+  RainPeriod,
   TempUnit,
   TimeFormat,
 } from '../types';
@@ -178,6 +179,31 @@ function SunEventIcon(props: { kind: 'sunrise' | 'sunset'; size?: number }) {
   );
 }
 
+function RainForecastPeriods({ periods, timeFormat }: { periods: RainPeriod[]; timeFormat: TimeFormat }) {
+  return (
+    <div class="rain-periods" role="group" aria-label="Przybliżone przedziały opadów">
+      {periods.map((period, index) => {
+        const label = period.kind === 'break' ? 'Możliwa przerwa' : period.kind === 'end' ? 'Możliwy koniec deszczu' : period.likely ? 'Prawdopodobny deszcz' : 'Możliwy deszcz';
+        const start = formatClockHHMM(period.start, timeFormat);
+        const end = period.end ? formatClockHHMM(period.end, timeFormat) : undefined;
+        return (
+          <div key={`${period.kind}-${period.start}-${index}`} class={`rain-period rain-period-${period.kind}`}>
+            <span class="rain-period-symbol" aria-hidden="true">{period.kind === 'rain' ? (
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 13a4 4 0 0 1 1-8 6 6 0 0 1 11 2 3 3 0 1 1 1 6H5M8 16l-2 4m7-4-2 4m7-4-2 4"/></svg>
+            ) : (
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 5v14m6-14v14"/></svg>
+            )}</span>
+            <div class="rain-period-copy">
+              <span class="rain-period-label">{label}</span>
+              <span class="rain-period-time"><span class="rain-period-approx">{!end && period.kind !== 'end' ? 'od ok. ' : 'ok. '}</span>{start}{end ? '–' + end : ''}</span>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function HeroSpotlight(props: HeroSpotlightProps) {
   var city = props.city;
   var weather = props.weather;
@@ -271,7 +297,7 @@ export function HeroSpotlight(props: HeroSpotlightProps) {
         <div class="weather-hours">
           <div class="weather-next-hours">
             <strong>Najbliższe {hourly.length} godz.</strong>
-            <span>{precipitation}</span>
+            {weather.rainPeriods?.length ? <RainForecastPeriods periods={weather.rainPeriods} timeFormat={timeFormat} /> : <span class="rain-summary-fallback">{precipitation}</span>}
           </div>
           <div class="hourly-ribbon" role="region" tabIndex={0}
             aria-label={'Prognoza godzinowa · ' + hourly.length + ' godz.'}

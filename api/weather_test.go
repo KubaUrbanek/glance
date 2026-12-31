@@ -133,6 +133,14 @@ func TestRainNowcastBreakAndDuration(t *testing.T) {
 	if got := computeRainNowcast(start, makeForecast(start, rain), high); got != "Możliwa przerwa ok. 19:30–20:00 · potem prawdopodobny deszcz do ok. 22:30" {
 		t.Fatalf("break and resumed rain: %q", got)
 	}
+	periods := computeRainPeriods(start, makeForecast(start, rain), high)
+	if len(periods) != 2 || periods[0] != (RainPeriod{Kind: "break", Start: "19:30", End: "20:00"}) || periods[1] != (RainPeriod{Kind: "rain", Start: "20:00", End: "22:30", Likely: true}) {
+		t.Fatalf("structured intervals: %+v", periods)
+	}
+	unknown := computeRainPeriods(start, makeForecast(start, rain[:14]), high)
+	if len(unknown) != 2 || unknown[1].End != "" {
+		t.Fatalf("invented end: %+v", unknown)
+	}
 	if got := computeRainNowcast(start, makeForecast(start, rain[:14]), high); got != "Możliwa przerwa ok. 19:30–20:00 · potem prawdopodobny deszcz" {
 		t.Fatalf("unknown rain end: %q", got)
 	}
@@ -285,6 +293,9 @@ func TestWeatherHandlerEndToEnd(t *testing.T) {
 	sv := parsed.Weather[0]
 	if len(sv.Daily) != 5 || sv.Daily[0].Date != "2026-11-19" {
 		t.Fatalf("expected 5 daily entries starting today (2026-11-19), got %+v", sv.Daily)
+	}
+	if len(sv.RainPeriods) != 1 || sv.RainPeriods[0] != (RainPeriod{Kind: "rain", Start: "22:15"}) {
+		t.Fatalf("API rain periods: %+v", sv.RainPeriods)
 	}
 	if sv.Sunrise != "06:51" || sv.RainNowcast != "Możliwy deszcz od ok. 22:15" {
 		t.Fatalf("unexpected sunnyvale enriched fields: %+v", sv)

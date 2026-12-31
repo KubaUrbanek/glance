@@ -130,6 +130,13 @@ export interface DailyForecast {
   uvIndexMax: number;
 }
 
+export interface RainPeriod {
+  kind: 'rain' | 'break' | 'end';
+  start: string;
+  end?: string;
+  likely?: boolean;
+}
+
 export interface CityWeather {
   cityId: string;
   utcOffsetSeconds: number;
@@ -153,6 +160,7 @@ export interface CityWeather {
   sunshineSeconds?: number;
   tempDeltaYesterdayC?: number | null;
   rainNowcast?: string;
+  rainPeriods?: RainPeriod[];
   usAqi?: number | null;
   pm25?: number | null;
   pm10?: number | null;

@@ -1,3 +1,4 @@
+import { useState } from 'preact/hooks';
 import type { CityWeather, TempUnit } from '../types';
 import { formatWeekdayFromISO } from '../utils/time';
 import {
@@ -13,12 +14,15 @@ import { WeatherIcon } from './WeatherIcon';
 
 const AIRLY_WIDGET = 'https://airly.org/widget/v2/?width=280&height=452&autoHeight=true&autoWidth=true&displayMeasurements=true&displayCAQI=true&latitude=50.665546&longitude=17.897025&installationId=123514&legacy=false&indexType=AIRLY_CAQI&language=pl&unitSpeed=metric&unitTemperature=celsius';
 
+const AIRLY_COMPACT_WIDGET = AIRLY_WIDGET.replace('height=452', 'height=180').replace('displayMeasurements=true', 'displayMeasurements=false');
+
 interface InsightsBandProps {
   weather: CityWeather | undefined;
   units: TempUnit;
 }
 
 export function InsightsBand(props: InsightsBandProps) {
+  const [airlyExpanded, setAirlyExpanded] = useState(false);
   var weather = props.weather;
   if (!weather) {
     return null;
@@ -55,7 +59,7 @@ export function InsightsBand(props: InsightsBandProps) {
     { title: 'Warunki', items: [
       ['Opady dziś', weather.precipSumMm == null ? '—' : locale(weather.precipSumMm, 1) + ' mm'],
       ['Wilgotność', weather.humidity + '%'],
-      ['Ciśnienie', weather.pressureHpa == null ? '—' : locale(weather.pressureHpa, 0) + ' hPa', 'Poziom morza'],
+      ['Ciśnienie', weather.pressureHpa == null ? '—' : locale(weather.pressureHpa, 0) + ' hPa'],
       ['Zachmurzenie', weather.cloudCover + '%'],
     ] },
     { title: 'Wiatr', items: [
@@ -73,9 +77,14 @@ export function InsightsBand(props: InsightsBandProps) {
 
   return (
     <div class="weather-overview">
-      <section class="airly-panel" aria-label="Jakość powietrza Airly">
+      <section class={airlyExpanded ? "airly-panel airly-expanded" : "airly-panel airly-compact"} aria-label="Jakość powietrza Airly">
         <header class="airly-heading">
           <h2 class="insights-title">Jakość powietrza</h2>
+          <div class="airly-actions">
+            <button type="button" class="airly-details-toggle" aria-expanded={airlyExpanded}
+              aria-controls="airly-widget" onClick={() => setAirlyExpanded(value => !value)}>
+              {airlyExpanded ? 'Zwiń PM' : 'Szczegóły PM'}
+            </button>
           <a href={AIRLY_WIDGET} target="_blank" rel="noopener noreferrer"
             aria-label="Otwórz odczyt Airly w nowej karcie">
             Airly
@@ -84,11 +93,13 @@ export function InsightsBand(props: InsightsBandProps) {
               <path d="M4 12L12 4M5 4h7v7" />
             </svg>
           </a>
+          </div>
         </header>
         <iframe
+          id="airly-widget"
           title="Airly — jakość powietrza, Opole ul. Hallera, Półwieś"
-          src={AIRLY_WIDGET}
-          height="452"
+          src={airlyExpanded ? AIRLY_WIDGET : AIRLY_COMPACT_WIDGET}
+          height={airlyExpanded ? 452 : 180}
           referrerPolicy="no-referrer"
         />
       </section>
@@ -96,9 +107,7 @@ export function InsightsBand(props: InsightsBandProps) {
         <section class="local-weather-metrics insights-card" aria-label="Szczegóły pogody">
           {groups.map(group => (
             <div key={group.title}>
-              <h2 class="insights-title">{group.title}{group.title === 'Warunki' ? (
-                <span class="weather-source" title="Model meteorologiczny, nie pomiar z czujnika Airly">Open-Meteo · model</span>
-              ) : null}</h2>
+              <h2 class="insights-title">{group.title}</h2>
               <dl class={group.items.length === 4 ? "weather-four" : undefined}>
                 {group.items.map(([label, value, note]) => (
                   <div key={label}>

@@ -7,6 +7,9 @@ import re
 import shutil
 import stat
 import threading
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -17,15 +20,29 @@ FORMATS = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
            ".gif": "image/gif", ".webp": "image/webp"}
 PATH_FLAGS = os.O_DIRECTORY | os.O_NOFOLLOW
 REQUESTS = threading.BoundedSemaphore(4)
-INDEX = {}
+try:
+    REFRESH_ZONE = ZoneInfo("Europe/Warsaw")
+except ZoneInfoNotFoundError:
+    # Debian slim may omit tzdata; use the equivalent Warsaw POSIX TZ.
+    os.environ["TZ"] = "CET-1CEST,M3.5.0/2,M10.5.0/3"
+    time.tzset()
+    REFRESH_ZONE = None
+REFRESH_HOUR = 19
+REFRESH_LOCK = threading.Lock()
+SNAPSHOT = None
+LAST_ATTEMPT_DAY = None
 
 
 def fingerprint(info):
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
 
 
+def scan_error(error):
+    raise error
+
+
 def photos():
-    for directory, subfolders, files in os.walk(ROOT, followlinks=False):
+    for directory, subfolders, files in os.walk(ROOT, followlinks=False, onerror=scan_error):
         subfolders[:] = sorted(name for name in subfolders if not name.startswith((".", "@", "#")))
         for name in sorted(files):
             mime = FORMATS.get(Path(name).suffix.lower())
@@ -66,6 +83,46 @@ def build_index():
     if not index:
         raise RuntimeError("No supported images in the configured album")
     return index
+
+
+def refresh_day(now=None):
+    """One logical day, beginning at 19:00 Warsaw time after phone sync."""
+    now = datetime.now(REFRESH_ZONE) if now is None else now
+    return (now.astimezone(REFRESH_ZONE) - timedelta(hours=REFRESH_HOUR)).date()
+
+
+def build_snapshot(previous=None):
+    index = build_index()
+    cover = previous[1] if previous and previous[1] in index else next(iter(index))
+    manifest = json.dumps(
+        [{"id": identity, "width": 0, "height": 0,
+          **({"cover": True} if identity == cover else {})}
+         for identity in index],
+        separators=(",", ":"),
+    ).encode()
+    return index, cover, manifest
+
+
+def refresh_if_due():
+    """Only invoked for manifest requests; never rescan on picture requests."""
+    global SNAPSHOT, LAST_ATTEMPT_DAY
+    day = refresh_day()
+    if LAST_ATTEMPT_DAY == day or not REFRESH_LOCK.acquire(blocking=False):
+        return
+    try:
+        # Recheck after acquiring the lock: concurrent clients share one scan.
+        if LAST_ATTEMPT_DAY == day:
+            return
+        LAST_ATTEMPT_DAY = day
+        try:
+            updated = build_snapshot(SNAPSHOT)
+        except (OSError, RuntimeError) as error:
+            print(f"Gallery refresh failed: {type(error).__name__}", flush=True)
+            return
+        SNAPSHOT = updated
+        print(f"Gallery refreshed: {len(updated[0])} supported images", flush=True)
+    finally:
+        REFRESH_LOCK.release()
 
 
 class Gallery(BaseHTTPRequestHandler):
@@ -117,17 +174,19 @@ class Gallery(BaseHTTPRequestHandler):
             return
         try:
             if path == "/manifest.json":
-                body = MANIFEST
+                refresh_if_due()
+                body = SNAPSHOT[2]
                 self.send_headers("application/json", len(body))
                 if send_body:
                     self.wfile.write(body)
                 return
 
             match = re.fullmatch(r"/image/([0-9a-f]{64})", path)
+            index, cover, _ = SNAPSHOT
             if path == "/cover":
-                entry = INDEX[COVER_ID]
+                entry = index[cover]
             else:
-                entry = INDEX.get(match[1]) if match else None
+                entry = index.get(match[1]) if match else None
             if entry is None:
                 self.send_error(404)
                 return
@@ -150,12 +209,7 @@ class Gallery(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    INDEX = build_index()
-    COVER_ID = next(iter(INDEX))
-    MANIFEST = json.dumps(
-        [{"id": identity, "width": 0, "height": 0, **({"cover": True} if identity == COVER_ID else {})}
-         for identity in INDEX],
-        separators=(",", ":"),
-    ).encode()
-    print(f"Gallery ready: {len(INDEX)} supported images", flush=True)
+    SNAPSHOT = build_snapshot()
+    LAST_ATTEMPT_DAY = refresh_day()
+    print(f"Gallery ready: {len(SNAPSHOT[0])} supported images", flush=True)
     ThreadingHTTPServer((os.environ.get("GLANCE_BIND", "127.0.0.1"), 8765), Gallery).serve_forever()

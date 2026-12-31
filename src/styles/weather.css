@@ -1231,13 +1231,27 @@
   .local-weather-metrics dl.weather-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
-/* Clearly distinguish forecast/model conditions from the local Airly sensor. */
-.weather-source {
-  display: inline-block;
-  margin-left: 9px;
-  font-size: 11px;
-  letter-spacing: 0;
-  text-transform: none;
-  font-weight: 500;
-  color: var(--text-secondary);
+/* The official compact Airly configuration displays the local AQI only.
+   Detailed particulate measurements remain available on demand. */
+.airly-heading { flex-wrap: wrap; }
+.airly-actions { display: flex; align-items: center; margin-left: auto; }
+.airly-details-toggle {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  -webkit-appearance: none;
+}
+.airly-panel.airly-compact iframe { height: 180px; }
+@container (max-width: 349px) {
+  .airly-panel.airly-compact iframe { height: 220px; }
+}
+@media (max-width: 350px) {
+  .airly-panel.airly-compact iframe { height: 220px; }
 }

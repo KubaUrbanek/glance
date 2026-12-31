@@ -55,7 +55,7 @@ export function InsightsBand(props: InsightsBandProps) {
     { title: 'Warunki', items: [
       ['Opady dziś', weather.precipSumMm == null ? '—' : locale(weather.precipSumMm, 1) + ' mm'],
       ['Wilgotność', weather.humidity + '%'],
-      ['Ciśnienie', weather.pressureHpa == null ? '—' : locale(weather.pressureHpa, 0) + ' hPa'],
+      ['Ciśnienie', weather.pressureHpa == null ? '—' : locale(weather.pressureHpa, 0) + ' hPa', 'Poziom morza'],
       ['Zachmurzenie', weather.cloudCover + '%'],
     ] },
     { title: 'Wiatr', items: [
@@ -96,7 +96,9 @@ export function InsightsBand(props: InsightsBandProps) {
         <section class="local-weather-metrics insights-card" aria-label="Szczegóły pogody">
           {groups.map(group => (
             <div key={group.title}>
-              <h2 class="insights-title">{group.title}</h2>
+              <h2 class="insights-title">{group.title}{group.title === 'Warunki' ? (
+                <span class="weather-source" title="Model meteorologiczny, nie pomiar z czujnika Airly">Open-Meteo · model</span>
+              ) : null}</h2>
               <dl class={group.items.length === 4 ? "weather-four" : undefined}>
                 {group.items.map(([label, value, note]) => (
                   <div key={label}>

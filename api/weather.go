@@ -470,7 +470,7 @@ func mapLocationWeather(cityID string, loc omLocation, air *omAirLocation) CityW
 		PrecipSumMm:         precipSumMm,
 		SunshineSeconds:     sunshineSeconds,
 		TempDeltaYesterdayC: computeTempDeltaYesterday(loc.Current.Time, loc.Current.Temperature2m, loc.Hourly, loc.Daily, todayIdx),
-		RainNowcast:         computeRainNowcast(loc.Current.Time, loc.Minutely15),
+		RainNowcast:         computeRainNowcast(loc.Current.Time, loc.Minutely15, loc.Hourly),
 		USAqi:               usAqi,
 		PM25:                pm25,
 		PM10:                pm10,
@@ -523,7 +523,30 @@ func computeTempDeltaYesterday(
 	return nil
 }
 
-func computeRainNowcast(currentISO string, m15 omMinutely15) string {
+const likelyPrecipitationProbability = 60
+
+// The probability for an hourly timestamp describes precipitation in the preceding hour.
+// The 15-minute forecast uses the same convention, so match its ending time
+// to the enclosing hourly interval (round up, retaining exact hour boundaries).
+func rainProbabilityAt(precipTime string, hourly omHourly) (int, bool) {
+	t, err := time.Parse("2006-01-02T15:04", precipTime)
+	if err != nil {
+		return 0, false
+	}
+	hourEnd := t.Truncate(time.Hour)
+	if t.After(hourEnd) {
+		hourEnd = hourEnd.Add(time.Hour)
+	}
+	for i, timestamp := range hourly.Time {
+		if timestamp == hourEnd.Format("2006-01-02T15:04") && i < len(hourly.PrecipitationProbability) {
+			prob := hourly.PrecipitationProbability[i]
+			return prob, prob >= 0 && prob <= 100
+		}
+	}
+	return 0, false
+}
+
+func computeRainNowcast(currentISO string, m15 omMinutely15, hourly omHourly) string {
 	n := len(m15.Time)
 	if n == 0 || len(m15.Precipitation) < n || len(currentISO) < 16 {
 		return ""
@@ -553,10 +576,14 @@ func computeRainNowcast(currentISO string, m15 omMinutely15) string {
 	for offset := 1; offset < maxSlots; offset++ {
 		isWet := m15.Precipitation[startIdx+offset] >= rainThresholdMm
 		if !rainingNow && isWet {
-			return fmt.Sprintf("Deszcz za ok. %d min", offset*15)
+			label := "Możliwy deszcz"
+			if prob, ok := rainProbabilityAt(m15.Time[startIdx+offset], hourly); ok && prob >= likelyPrecipitationProbability {
+				label = "Prawdopodobny deszcz"
+			}
+			return fmt.Sprintf("%s za ok. %d min", label, offset*15)
 		}
 		if rainingNow && !isWet {
-			return fmt.Sprintf("Koniec deszczu za ok. %d min", offset*15)
+			return fmt.Sprintf("Możliwy koniec deszczu za ok. %d min", offset*15)
 		}
 	}
 	return ""

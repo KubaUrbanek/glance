@@ -37,7 +37,6 @@ import { AmbientScreen } from './components/AmbientScreen';
 
 var WEATHER_STORAGE_KEY = 'glance:lastDashboard:v2';
 var ANIM_STORAGE_KEY = 'glance:animEnabled:v1';
-var ACTIVE_SLIDE_STORAGE_KEY = 'glance:activeSlide:v1';
 var UNITS_STORAGE_KEY = 'glance:units:v1';
 // Slide order (top to bottom): weather, calendar, home, news, photos (keep existing slide IDs)
 var NEWS_SLIDE = 4;
@@ -252,21 +251,6 @@ function writeStoredUnits(unit: TempUnit): void {
   writeStorage(UNITS_STORAGE_KEY, unit);
 }
 
-function readStoredActiveSlide(): number {
-  var saved = readStorage(ACTIVE_SLIDE_STORAGE_KEY);
-  if (saved !== null) {
-    var parsed = parseInt(saved, 10);
-    if (!isNaN(parsed) && parsed >= 0 && parsed < TOTAL_SLIDES) {
-      return parsed;
-    }
-  }
-  return 0;
-}
-
-function writeStoredActiveSlide(slide: number): void {
-  writeStorage(ACTIVE_SLIDE_STORAGE_KEY, String(slide));
-}
-
 /** Safari 12-safe ancestor class check for interaction handling. */
 function isInsideClass(target: EventTarget | null, className: string): boolean {
   var node = target as HTMLElement | null;
@@ -439,25 +423,12 @@ function DashboardShell(props: DashboardShellProps) {
   var nowMs = _nowState[0];
   var setNowMs = _nowState[1];
 
-  var _slideState = useState<number>(function () {
-    return readStoredActiveSlide();
-  });
+  // Each new launch starts on the weather dashboard, regardless of the previous slide.
+  var _slideState = useState<number>(0);
   var activeSlide = _slideState[0];
   const [photosPaused, setPhotosPaused] = useState(false);
   const holdPhotos = activeSlide === PHOTOS_SLIDE && photosPaused;
   var setActiveSlide = _slideState[1];
-
-  var prevSavedSlideRef = useRef<number>(activeSlide);
-  useEffect(
-    function () {
-      if (prevSavedSlideRef.current !== activeSlide) {
-        prevSavedSlideRef.current = activeSlide;
-        writeStoredActiveSlide(activeSlide);
-      }
-    },
-    [activeSlide]
-  );
-
 
   // Explicit °F/°C choice saved per device; null follows config.units
   var _unitOverrideState = useState<TempUnit | null>(function () {
